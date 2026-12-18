@@ -2,9 +2,9 @@
 // Move the original controls into same-origin secondary windows. The primary page is the
 // only AudioContext/MIDI owner. No network, polling of control values or duplicate audio.
 const Windows=(()=>{
- const titles={Deck:'덱',Live:'라이브 루프',Arrange:'멀티트랙 · 피아노 롤 · 악보',Remix:'리믹스',Mixer:'믹서'};
- const ids={Deck:['.scope','#switcher','#well0','#mixer','#well1'],Live:['#live'],Arrange:['#arrange'],Remix:['#remix'],Mixer:['#proMixer','#controlRoom']};
- const classes={Deck:'',Live:'loopView',Arrange:'arranging',Remix:'remixing',Mixer:'wide'};
+ const titles={Station:'루프 스테이션',Deck:'덱',Live:'라이브 루프',Arrange:'멀티트랙 · 피아노 롤 · 악보',Remix:'리믹스',Mixer:'믹서'};
+ const ids={Station:['#station'],Deck:['.scope','#switcher','#well0','#mixer','#well1'],Live:['#live'],Arrange:['#arrange'],Remix:['#remix'],Mixer:['#proMixer','#controlRoom']};
+ const classes={Station:'stationView',Deck:'',Live:'loopView',Arrange:'arranging',Remix:'remixing',Mixer:'wide'};
  let selected=document,dying=false;
  const shell=k=>panelsOut.get(k)?.main||document.querySelector('#console');
  function mark(){
@@ -17,6 +17,7 @@ const Windows=(()=>{
  }
  function focus(k){const o=panelsOut.get(k);if(o?.win.closed)restore(k);else o?.win.focus()}
  function activate(k){
+    if(k==='Station')Station.enter();
     if(k==='Mixer'&&!fullMixer)toggleMixer();
     if(k==='Live'&&!Live.open)Live.enter();
     if(k==='Remix'&&!Remix.open)Remix.enter();
@@ -24,6 +25,7 @@ const Windows=(()=>{
  }
  function deactivate(k){
     if(panelsOut.has(k))return;
+    if(k==='Station')Station.close();
     if(k==='Mixer'&&fullMixer)toggleMixer();
     if(k==='Live'&&Live.open)Live.close();
     if(k==='Remix'&&Remix.open)Remix.close();
@@ -61,11 +63,11 @@ const Windows=(()=>{
  }
  function detach(k){
     if(panelsOut.has(k)){focus(k);return}
-    if(panelsOut.size>=4){toast('한 화면은 기본 창에 남겨 주세요.');return}
+    if(panelsOut.size>=studioTabs.length-1){toast('한 화면은 기본 창에 남겨 주세요.');return}
     const win=window.open('','_blank','popup=yes,resizable=yes,scrollbars=yes,width=1240,height=820');
     if(!win||win.closed){const m=$('#winFail');if(m)txt(m,'추가 창을 열 수 없습니다. 이 사이트의 팝업을 허용하세요.');return}
     if(dialog.open)dialog.close();cancelPointers();
-    const doc=win.document;doc.documentElement.lang='ko';doc.title=titles[k]+' · DJ Studio Pro v1.17';
+    const doc=win.document;doc.documentElement.lang='ko';doc.title=titles[k]+' · DJ Studio Pro v1.21';
     for(const l of document.querySelectorAll('link[rel="stylesheet"]')){
        const c=doc.createElement('link');c.rel='stylesheet';c.href=l.href;doc.head.append(c)
     }
@@ -113,7 +115,7 @@ const Windows=(()=>{
    const list=$('#winList');if(!list)return;
    list.innerHTML=studioTabs.map(k=>`<div class="winEntry"><b>${titles[k]}</b>${panelsOut.has(k)?
     `<button class="winButton on" data-focus="${k}">창으로</button><button class="winButton" data-back="${k}">합치기</button>`:
-    `<button class="winButton" data-open="${k}" ${panelsOut.size===4?'disabled':''}>${icon('windows')} 추가 창 열기</button>`}</div>`).join('');
+    `<button class="winButton" data-open="${k}" ${panelsOut.size===studioTabs.length-1?'disabled':''}>${icon('windows')} 추가 창 열기</button>`}</div>`).join('');
    for(const b of $$('button',list)){
       const d=b.dataset;
       b.onclick=()=>{if(d.open)detach(d.open);else{dialog.close();if(d.focus)focus(d.focus);else restore(d.back,true)}}
@@ -129,4 +131,4 @@ const Windows=(()=>{
 })();
 setupScope();setupMixer();switchView(0);choose(0);choose(1);
 txt($('#count'),library.length);requestAnimationFrame(frame);
-Desk.init();Windows.mark();
+Desk.init();Station.init();Windows.mark();

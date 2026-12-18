@@ -16,7 +16,10 @@ int main(){
     assert(output(0)[0]>.02f && output(2)[0]==0.f);
     perf(1);run(sr/2+2);assert(!getPerf(8));
     // Gate, loop, trim and choke.
-    perf(5,1);perf(0,1);run(800);perf(1);run(200);
+    // GATE repeats the selected interval as long as note-on is held.
+    perf(5,1);perf(6,sr/4,sr/2);perf(0,1);run(sr+800);
+    assert(getPerf(8)==1&&std::abs(box.voices[0].pos-sr/4-800)<1e-6);
+    perf(1);run(200);
     assert(!box.voices[0].live);
     perf(5,2,1);perf(6,sr/4,sr/2);perf(0,1);run(sr+7);
     assert(getPerf(8)==1&&std::abs(box.voices[0].pos-sr/4-7)<1e-6);

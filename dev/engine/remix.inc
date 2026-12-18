@@ -11,12 +11,12 @@ struct PadBuffer {
  }
 };
 struct PadVoice {
- bool live,releasing;
+ bool live,releasing,gateHeld;
  int slot;
  double pos;
  float env,loud,tail[2],prev[2];
  void start(int id,const PadBuffer& p,float a){
-    slot=id;pos=p.from;live=true;releasing=false;env=0;loud=a;
+    slot=id;pos=p.from;live=true;releasing=gateHeld=false;env=0;loud=a;
     for(int c=0;c<2;c++)tail[c]=prev[c];
  }
  void step(const PadBuffer& p,float *out,double bpm,float volume,bool drums,bool roll=false){
@@ -24,7 +24,7 @@ struct PadVoice {
     if(!p.audio||p.to<=p.from){live=false;return;}
     if(pos<p.from)pos=p.from;
     if(pos>=p.to){
-       if(!drums&&!roll&&p.mode==2&&!releasing)pos=p.from+modulo(pos-p.from,p.to-p.from);
+       if(!drums&&((p.mode==1&&(gateHeld||roll))||(!roll&&p.mode==2))&&!releasing)pos=p.from+modulo(pos-p.from,p.to-p.from);
        else {live=false;prev[0]=prev[1]=0;return;}
     }
     const int k=(int)pos,k2=k+1<p.to?k+1:k;
@@ -35,7 +35,7 @@ struct PadVoice {
     if(env>1)env=1;
     if(env<=0){live=false;prev[0]=prev[1]=0;return;}
     float fade=(float)min2(1.,(p.to-pos)/(inc*64.));
-    if(!drums&&p.mode==2)fade*=min2(1.,(pos-p.from)/(inc*32.));
+    if(!drums&&p.mode!=0)fade*=min2(1.,(pos-p.from)/(inc*32.));
     for(int c=0;c<2;c++){
        float sample=p.audio[2*k+c]*(1-f)+p.audio[2*k2+c]*f;
        const float bal=1.f-max2(0,c?-p.pan:p.pan);

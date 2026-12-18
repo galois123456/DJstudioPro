@@ -108,7 +108,7 @@ const Arrange=(()=>{
  }
  function build(){
    root.innerHTML=`<div class="songTransport">
-    <button id="songMenu" title="프로젝트 열기와 저장" aria-label="프로젝트 메뉴">${icon('folder')}<span><small>PROJECT</small><b></b></span>${icon('right')}</button>
+    <button id="songMenu" title="멀티트랙만 열기와 저장" aria-label="멀티트랙 파일 메뉴">${icon('folder')}<span><small>MULTITRACK</small><b></b></span>${icon('right')}</button>
     <div class="songKeys">
      ${el('songStart','','begin','처음으로')+el('songPlay','','play','멀티트랙 재생')+el('songStop','','stop','멀티트랙 정지')+el('songMic','트랙 녹음','microphone','마이크로 새 트랙 녹음')}
     </div>
@@ -179,7 +179,14 @@ const Arrange=(()=>{
          }else{seek(first);drawCycle()}
       }}
    });
-   new ResizeObserver(()=>{if(opened&&p&&board.clientWidth&&(board.clientWidth!==board._width||board.clientHeight!==board._height))paint()}).observe(board)
+   let resized=0;
+   new ResizeObserver(()=>{
+     if(!opened||!p||resized)return;
+     resized=requestAnimationFrame(()=>{
+       resized=0;
+       if(opened&&p&&board.clientWidth&&(board.clientWidth!==board._width||board.clientHeight!==board._height))paint()
+     })
+   }).observe(board)
  }
  function attachFader(el,setter){
    let before;
@@ -793,13 +800,16 @@ const Arrange=(()=>{
  const canReplace=()=>!dirty||confirm('저장하지 않은 멀티트랙 편집 내용을 닫고 다른 프로젝트를 열까요?');
  function fileMenu(){
     if(!switchPossible())return;
-    modal('멀티트랙 프로젝트',`<label class="row">이름<input maxlength="64" id="songTitle" value="${esc(p.name)}"></label>
+    modal('멀티트랙 파일',`<div class="row"><button class="soft ok" id="openAllProject">${icon('settings')} 전체 프로젝트 설정</button></div>
+      <p>아래 메뉴는 멀티트랙만 저장하거나 불러옵니다. 덱과 루프 등 모든 화면을 함께 관리하려면 위 버튼을 누르세요.</p>
+      <label class="row">이름<input maxlength="64" id="songTitle" value="${esc(p.name)}"></label>
       <p>${p.tracks.length}트랙 · ${p.clips.length}클립 · ${fmtSec(T.end(p))} · 원본 ${(usedBytes()/1048576).toFixed(1)} / 144 MiB</p>
       <div class="row"><select id="songSlot" aria-label="프로젝트 저장 위치">${opts(seq(8).map(i=>[i,'프로젝트 '+(i+1)]),slot)}</select>
         <button class="soft ok" id="songSave">기기 저장</button><button id="songLoad" class="soft">불러오기</button></div>
-      <div class="row"><button class="soft" id="songSend">프로젝트 내보내기</button><button class="soft" id="songOpen">파일 열기</button></div>
+      <div class="row"><button class="soft" id="songSend">.djmix 내보내기</button><button class="soft" id="songOpen">파일 열기</button></div>
       <p>.djmix에는 음원과 편집 설정, 고정한 트랙의 원본 MIDI도 저장됩니다. 일반 플레이어로 들으려면 WAV를 사용하세요. 변경 내용은 직접 저장하세요.</p>
-      <hr><div class="row"><button class="soft" id="blankSong">새 프로젝트</button><button class="soft" id="demoSong">데모 열기</button></div><p id="songFileStatus" class="warn"></p>`);
+      <hr><div class="row"><button class="soft" id="blankSong">빈 멀티트랙</button><button class="soft" id="demoSong">데모 열기</button></div><p id="songFileStatus" class="warn"></p>`);
+    on('openAllProject',()=>openPrefs('project'));
     bind('songSlot',e=>slot=+e.target.value);
     bind('songTitle',e=>{p.name=e.target.value.trim()||p.name;dirty=true;refreshTools()});
     const status=$('#songFileStatus');
@@ -898,7 +908,7 @@ const Arrange=(()=>{
             link.hidden=false;txt(link,'파일 저장 · '+(data.blob.size<104858?(data.blob.size/1024).toFixed(1)+' KiB':(data.blob.size/1048576).toFixed(1)+' MiB'));
             txt(status,data.name+' 준비 완료');
             if(mode==='mix'){
-               history.unshift({name:data.name,duration,size:data.blob.size,url:URL.createObjectURL(data.blob)});
+               history.unshift({name:data.name,blob:data.blob,duration,size:data.blob.size,url:URL.createObjectURL(data.blob)});
                txt($('#recCount'),history.length)
             }
             link.scrollIntoView({block:'nearest'});link.focus({preventScroll:true})
@@ -1047,6 +1057,27 @@ const Arrange=(()=>{
    if(fn){e.preventDefault();if(!e.repeat||e.code.startsWith('Arrow'))fn()}
    return true
  }
- return {get open(){return opened},get running(){return !!mic||state.playing},get dirty(){return dirty},enter,close,frame,receive,receiveTake,keyboard,stop,mapName,midiLevel,midi,applyScore,fit}
+ function ensureProject(){
+   if(!loaded){build();loaded=true}
+   if(!p)reset({p:T.empty(),bank:new Map()})
+ }
+ function saved(){
+   const song=p?{p,bank}:T.demo(true);
+   return {file:T.pack(song.p,song.bank),cursor,scale,activeClip,activeRow,panelWidth,auto,follow,checked:[...checked]}
+ }
+ function restoreProject(next,name){
+   if(!loaded){build();loaded=true}
+   reset(next?.song||{p:T.empty(name),bank:new Map()});
+   if(next){
+     if(p.clips.some(c=>c.id===next.activeClip))activeClip=next.activeClip;else if(!next.activeClip)activeClip='';
+     activeRow=clamp(next.activeRow,0,p.tracks.length-1);
+     for(const id of next.checked||[])checked.add(id);
+     panelWidth=next.panelWidth;scale=next.scale;auto=!!next.auto;follow=!!next.follow;seek(next.cursor);paint()
+   }
+ }
+ return {saved,restoreProject,get busy(){return !!(mic||ioBusy||exporter)},markSaved(){dirty=false;if(p&&opened)refreshTools()},
+   addLoops(list){if(!switchPossible())throw Error('먼저 멀티트랙 작업을 종료하세요.');ensureProject();insert(list,'new',0)},
+   findClip(id){const clip=p.clips.find(c=>c.id===id);return {clip,source:clip?bank.get(clip.src):null}},
+   get open(){return opened},get running(){return !!mic||state.playing},get dirty(){return dirty},enter,close,frame,receive,receiveTake,keyboard,stop,mapName,midiLevel,midi,applyScore,fit}
 })();
 

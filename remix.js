@@ -1,5 +1,5 @@
 'use strict';
-// DJ Studio Pro v1.17. Commands cross the same bridge as deck playback and recording.
+// DJ Studio Pro v1.21. Commands cross the same bridge as deck playback and recording.
 const Remix=(()=>{
 const root=$('#remix'),toggle=$('#showRemix'),letters='ABCD',tabs=['샘플러','드럼 머신','AI 음원 분리'];
 const label=['보컬','드럼','베이스','나머지 악기'],stemID=['Vocals','Drums','Bass','Other'];
@@ -98,7 +98,7 @@ let rhythm=storage.get('rhythm11',null)||initial();
 if(!rhythm.patterns?.every(p=>p.length===128))rhythm=initial();
 let edit=0,tool=0,chain=false,follow=-1,undo=null,selectedPreset=0;
 kit=rhythm.kit;
-const save=()=>storage.set('rhythm11',rhythm);
+const save=()=>{rhythm.kit=kit};
 function sendPattern(index){msg({kind:'pattern',id:index,data:rhythm.patterns[index].slice()})}
 function updateBeat(){
  cmd(8,rhythm.samples,rhythm.drum);cmd(9,rhythm.tempo,rhythm.swing);cmd(14,rhythm.mask,kit);
@@ -116,9 +116,14 @@ function playPad(i,amp=1){
  init();cmd(0,amp,0,i);
  return ()=>cmd(1,0,0,i)
 }
-function deckPad(d,j){return playPad(16*bank+(d.i%2)*8+j)}
+function deckPad(d,j){return routeHit(16*bank+(d.i%2)*8+j)}
 function labelPad(d,j,b){
  const i=bank*16+d.i%2*8+j;
+ const a=bindings[i],meta=actionInfo(i);
+ if(a){
+   b.textContent=meta.tag+' '+(a.type==='hot'?'C'+(a.key+1):a.type==='roll'?'R'+beatLabel(2**(a.key-5)):a.type==='fx'?padFX[a.key][0]:padValue(a.type,a.key));
+   b.title=meta.title;b.classList.toggle('lit',routedLive(i));b.style.setProperty('--tone',meta.tone);return
+ }
  b.textContent=letters[bank]+(i%16+1);b.title=slots[i].name;
  b.classList.remove('lit');b.style.setProperty('--tone',pads[j])
 }
@@ -128,20 +133,20 @@ function loaded(d){
  d.stems=null;
  if(d.view){const b=$('.rackToggle',d.view);b.classList.remove('hasParts');b.title='이펙터 열기'}
  if(d.i===source&&!job)lastAI='';
- if(opened){updateSource();if(tab===2&&source===d.i)displayStems()}
+ refreshRoutes();if(opened){updateSource();if(tab===2&&source===d.i)displayStems()}
 }
 function focus(i){
- source=i;lastAI='';updateSource();
+ source=i;lastAI='';updateSource();refreshRoutes();
  if(tab===2)displayStems()
 }
 function open(){
- if(!current().view){source=active[source%2];lastAI=''}
+ if(!current().view&&!current().track){source=active[source%2];lastAI=''}
  cancelPointers();init();opened=true;
  Windows.shell('Remix').classList.add('remixing');marked(toggle,true);
  paint()
 }
 function close(){
- padScreen=null;cancelPointers();opened=false;Windows.shell('Remix').classList.remove('remixing');marked(toggle,false);
+ padScreen=monitor=null;cancelPointers();opened=false;assigning=false;Windows.shell('Remix').classList.remove('remixing');marked(toggle,false);
  root.replaceChildren()
 }
 
@@ -156,18 +161,19 @@ function range(id,fn){const n=$('#'+id);n.oninput=()=>{const v=fn(+n.value);if(v
 const srcOpts=()=>decks.map(d=>opt(d.i,lettr(d.i)+' · '+sanitize(d.track?d.name:'덱 불러오기'),source===d.i)).join('');
 function paint(){
  if(!opened)return;
+ monitor=padScreen=null;
  root.innerHTML=`<div class="rxTop"><nav>${tabs.map((s,i)=>`<button class="rTab ${i===tab?'on':''}" data-page="${i}">${s}</button>`).join('')}</nav>
  <div class="rxSource"><select id="rxDeck" aria-label="작업 덱">${srcOpts()}</select>${button('rxPlay',icon('play'))}${button('rxFile',icon('folder')+'<span>곡 열기</span>')}</div>
  ${button('rxStop','모두 정지','stop')}</div><div class="rxPage" id="rBody"></div>`;
  for(const el of $$('.rTab',root))el.onclick=()=>{cancelPointers();tab=+el.dataset.page;paint()};
  $('#rxDeck').onchange=e=>{
    source=+e.target.value;lastAI='';const d=current();
-   if(!d.view)choose(source);switchView(source%2);updateSource();
+   if(!d.view)choose(source);switchView(source%2);updateSource();refreshRoutes();e.target.blur();
    if(tab===2)displayStems();
  };
  on('rxPlay',()=>{if(actionable(current()))command(current(),'play')});
  on('rxFile',()=>pick(source));$('#rxFile').title='선택한 덱에 음원 불러오기';
- on('rxStop',()=>{cancelPointers();cmd(7);cmd(17);Live.stop();Arrange.stop();Piano.stop();for(const d of decks)ctrl(d.i,49);toast('덱·패드·드럼·라이브 루프·멀티트랙 정지')});
+ on('rxStop',()=>{cancelPointers();releaseRoutes();cmd(7);cmd(17);Live.stop();Arrange.stop();Piano.stop();for(const d of decks)ctrl(d.i,49);toast('덱·패드·드럼·라이브 루프·멀티트랙 정지')});
  if(tab===0)displaySampler();else if(tab===1)displayDrums();else displayStems();
  updateSource()
 }
@@ -204,6 +210,7 @@ function bindDrop(el,index){
     const files=Array.from(e.dataTransfer?.files||[]);if(!files.length)return;
     if(files.length!==1){toast('한 패드에는 파일을 하나씩 놓아 주세요.');return}
     const i=index();
+    if(bindings[i]&&!confirm(padCode(i)+'의 덱 기능을 새 음원으로 바꿀까요?'))return;
     if((i>>4)===bank){selected=i%16;paintPads()}
     await sampleFile(i,files[0])
  }
@@ -256,51 +263,275 @@ function bindWave(area,i,p,change){
  padCursor()
 }
 
+// The assignment describes a performance gesture. Sample PCM stays available for
+// drum kits, imports and switching back to SAMPLE, even on a fully mapped bank.
+const padModes={sample:'음원',hot:'HOT CUE',roll:'ROLL',jump:'JUMP',fx:'PAD FX',deck:'덱 제어'};
+const deckKeys=['play','cue','loop','less','more','sync','reverse','slip'];
+const deckLabels=['재생 / 일시정지','CUE','LOOP','LOOP ÷2','LOOP ×2','SYNC','REVERSE','SLIP'];
+const jumpSteps=[-16,-8,-4,-1,1,4,8,16];
+const pressHelp={
+ hot:'비어 있으면 현재 위치를 저장합니다. 저장된 핫큐를 누르면 그 위치에서 재생합니다.',
+ roll:'누르는 동안 짧게 반복하고 놓으면 원래 진행 지점으로 돌아갑니다. 덱의 일반 루프를 먼저 풀어 주세요.',
+ jump:'현재 위치에서 지정한 박자만큼 뒤로(−) 또는 앞으로(+) 이동합니다.',
+ fx:'누르는 동안 효과를 적용합니다. 같은 덱에서 두 효과를 누르면 나중에 누른 효과가 우선합니다.',
+ deck:'덱의 재생과 루프를 직접 제어합니다. CUE는 멈춘 상태에서 누르는 동안 미리 들을 수 있습니다.'
+};
+let bindings=Array(32).fill(null),assigning=false,stageView=false,lastLayout=null,monitor=null;
+const running=new Map(),idle=()=>{};
+const padCode=i=>letters[i>>4]+String(i%16+1).padStart(2,'0');
+const padTarget=a=>decks[a.deck<0?source:a.deck];
+function padValue(type,k){
+ if(type==='hot')return 'CUE '+(k+1);
+ if(type==='roll')return beatLabel(2**(k-5))+'박';
+ if(type==='jump')return sval(jumpSteps[k])+'박';
+ if(type==='fx')return effectNames[padFX[k][1]];
+ return deckLabels[k]
+}
+function actionInfo(i){
+ const a=bindings[i];if(!a)return null;
+ const d=padTarget(a),k=a.key,type=a.type,v=padValue(type,k),tag=letters[d.i];
+ const name=type==='roll'?'ROLL '+v:type==='jump'?'JUMP '+v:v;
+ let hint=type==='hot'?(d.hot[k]==null?'빈 큐':time(d.hot[k],true)):type==='fx'?'FX · '+pct(a.depth??padFX[k][3]):type==='roll'?'HOLD':type==='jump'?'BEAT JUMP':'CONTROL';
+ if(!d.track||d.loading)hint=d.loading?'준비 중':'빈 덱';
+ return {name,tag,tone:colors[d.i],hint,title:padCode(i)+' · '+tag+' 덱 · '+name+' · '+hint}
+}
+function releaseRoute(i){running.get(i)?.()}
+function releaseRoutes(){
+ for(const up of [...running.values()])up()
+}
+function routeHit(i,amp=1,seconds=0){
+ const a=bindings[i];
+ if(!a){
+   if(!seconds)return playPad(i,amp);
+   init();cmd(24,seconds,amp,i);
+   return ()=>cmd(25,0,0,i)
+ }
+ const d=padTarget(a);
+ if(!actionable(d)||!d.ready)return idle;
+ releaseRoute(i);
+ const off=a.type==='deck'?command(d,deckKeys[a.key]):triggerPad(d,a.key,['hot','roll','jump','fx'].indexOf(a.type),false,a.depth);
+ // Resolve the target once on key down. Bank or target changes cannot send
+ // note-off to the wrong deck. A replaced song invalidates the old gesture.
+ const track=d.track,token=d.token;
+ const end=()=>{
+   if(running.get(i)!==end)return;
+   running.delete(i);
+   if(d.token===token&&d.track===track)off?.();
+   lightRoutes()
+ };
+ if(off||!['roll','fx'].includes(a.type))running.set(i,end);
+ lightRoutes();
+ if(a.type==='hot')refreshRoutes();
+ return end
+}
+function routedLive(i){
+ const a=bindings[i];
+ if(!a)return !!(perfState[8+(i>>4)]&(1<<(i%16)));
+ if(running.has(i))return true;
+ if(a.type!=='deck')return false;
+ const d=padTarget(a);
+ return !![d.st[1],d.st[8],d.st[3]&&!d.st[11],false,false,d.st[7]>=0,d.rev,d.slip][a.key]
+}
+function lightRoutes(){
+ if(!opened||tab!==0)return;
+ for(const b of $$('.rPad',root))b.classList.toggle('live',routedLive(16*bank+ +b.dataset.rpad))
+}
+function refreshRoutes(){
+ padRefresh();
+ if(opened&&tab===0){padLabels();updateMonitor()}
+}
+function assign(i,a){
+ if(!bindings[i]&&a)cmd(2,0,0,i);
+ releaseRoute(i);bindings[i]=a
+}
+function setBinding(i,a){
+ assign(i,a);lastLayout=null;padRefresh();paintPads()
+}
+function layoutMenu(){
+ const first=16*bank;
+ const choices=[
+  ['DJ 기본','핫큐 1–4 · 롤 ⅛–1박 · 점프 ±4/8박 · FX 4개'],
+  ['듀얼 덱 A / B','위 두 줄은 A, 아래 두 줄은 B · 각 덱에 핫큐, 롤, 점프, FX'],
+  ['HOT CUE + ROLL','핫큐 8개 · 롤 8개'],
+  ['JUMP + PAD FX','비트 점프 8개 · 효과 8개'],
+  ['모두 음원','현재 뱅크의 패드 16개를 원래 샘플로 전환']
+ ];
+ modal('뱅크 '+letters[bank]+' · 빠른 배치',`<div class="routePresets">
+ <p>현재 뱅크 16개의 기능만 바꿉니다. 패드에 담아 둔 음원은 유지됩니다.</p>
+ <label>대상 덱<select id="layoutDeck">${targetOptions(source)}</select></label>
+ ${choices.map(([title,details],k)=>`<button type="button" data-layout="${k}"><b>${title}</b><span>${details}</span></button>`).join('')}
+ ${lastLayout?.bank===bank?button('layoutUndo','이전 배치로 복원'):''}</div>`);
+ const undo=$('#layoutUndo');
+ const apply=routes=>{
+   lastLayout={bank,items:bindings.slice(first,first+16)};
+   routes.forEach((a,j)=>assign(first+j,a));
+   dialog.close();padRefresh();paintPads()
+ };
+ if(undo)undo.onclick=()=>{apply(lastLayout.items);lastLayout=null};
+ for(const b of $$('[data-layout]',content))b.onclick=()=>{
+   const layout=+b.dataset.layout,deck=+$('#layoutDeck').value;
+   const make=(type,key,d=deck)=>({type,key,deck:d});
+   apply(Array.from({length:16},(_,j)=>{
+     if(layout===0)return make(['hot','roll','jump','fx'][j>>2],[0,1,2,3,2,3,4,5,1,2,5,6,0,2,4,6][j]);
+     if(layout===1)return make(['hot','hot','roll','roll','jump','jump','fx','fx'][j%8],[0,1,3,4,2,5,0,2][j%8],j>>3);
+     if(layout===2)return make(j<8?'hot':'roll',j%8);
+     if(layout===3)return make(j<8?'jump':'fx',j%8);
+     return null
+   }))
+ }
+}
+function targetOptions(value){
+ return [-1,0,1,2,3].map(i=>opt(i,i<0?'상단 덱 따라가기':'덱 '+letters[i],value===i)).join('')
+}
+function modeBar(i,a){
+ return `<div class="routeModes" role="group" aria-label="${padCode(i)} 패드 기능">${Object.entries(padModes).map(([k,name])=>`<button data-route="${k}" aria-pressed="${k===(a?.type||'sample')}">${name}</button>`).join('')}</div>`
+}
+function bindModes(i,a){
+ for(const b of $$('[data-route]',root))b.onclick=()=>{
+   const type=b.dataset.route;
+   if(type===(a?.type||'sample'))return;
+   setBinding(i,type==='sample'?null:{type,key:i%8,deck:a?.deck??source})
+ }
+}
+function editAction(el,i,a){
+ const d=padTarget(a),k=a.key;
+ el.style.setProperty('--accent',colors[d.i]);
+ el.innerHTML=modeBar(i,a)+`<div class="routeHead"><b class="code">${padCode(i)}</b>
+ <label>대상 덱<select id="routeTarget">${targetOptions(a.deck)}</select></label>
+ <button class="rxBtn" id="routePlay" aria-label="대상 덱 재생 또는 일시정지"></button></div>
+ <div class="routeDeck">
+   <div><b></b><span></span><output></output></div>
+   <div class="routeTrack"><canvas width="900" height="110"></canvas><i></i></div>
+ </div>
+ <div class="routeKeys" role="group" aria-label="${padModes[a.type]} 지정">
+ ${Array.from({length:8},(_,j)=>`<button data-choice="${j}" class="rxBtn" aria-pressed="${j===k}">${padValue(a.type,j)}</button>`).join('')}
+ </div>
+ ${a.type==='fx'?sliderUI('routeWet','효과 강도',.01,1,.01,a.depth??padFX[k][3],pct(a.depth??padFX[k][3])):''}
+ ${a.type==='hot'?`<div class="rLine"><output class="note" id="cueStamp"></output><i class="grow"></i>${button('routeDelete','핫큐 삭제')}</div>`:''}
+ <p class="note routeHint">${pressHelp[a.type]}</p>`;
+ bindModes(i,a);
+ $('#routeTarget').onchange=e=>setBinding(i,{...a,deck:+e.target.value});
+ for(const b of $$('[data-choice]',el))b.onclick=()=>{if(+b.dataset.choice!==a.key)setBinding(i,{type:a.type,deck:a.deck,key:+b.dataset.choice})};
+ if(a.type==='fx')range('routeWet',v=>{a.depth=v;lastLayout=null;padLabels();PerformancePads.refresh();return pct(v)});
+ if(a.type==='hot')on('routeDelete',()=>{
+   const d=padTarget(a);if(d.hot[k]==null||!actionable(d))return;
+   triggerPad(d,k,0,true);refreshRoutes()
+ });
+ const play=$('#routePlay');
+ play.onclick=()=>{const d=padTarget(a);if(actionable(d))command(d,'play')};
+ monitor={a,el,play,badge:$('.routeDeck b',el),title:$('.routeDeck span',el),time:$('.routeDeck output',el),
+   canvas:$('.routeTrack canvas',el),cursor:$('.routeTrack i',el),stamp:$('#cueStamp',el),clear:$('#routeDelete',el)};
+ updateMonitor()
+}
+function updateMonitor(){
+ const m=monitor;if(!m||!m.el.isConnected)return;
+ const a=m.a,d=padTarget(a),color=colors[d.i],ready=d.ready&&!d.loading;
+ const tag=[d.i,d.token,ready,d.hot.join(','),+d.st[1]].join('|');
+ if(tag!==m.tag){
+   m.tag=tag;m.el.style.setProperty('--accent',color);
+   txt(m.badge,'DECK '+letters[d.i]);txt(m.title,ready?d.name:d.loading?'준비 중…':'상단에서 이 덱에 곡을 여세요.');
+   m.play.disabled=!ready;m.play.innerHTML=icon(d.st[1]?'pause':'play');marked(m.play,d.st[1]);
+   if(m.stamp){
+     const t=d.hot[a.key];
+     txt(m.stamp,'CUE '+(1+a.key)+' · '+(t==null?'미지정':time(t,true)));m.clear.disabled=!ready||t==null;
+     for(const b of $$('[data-choice]',m.el))b.classList.toggle('filled',d.hot[+b.dataset.choice]!=null)
+   }
+   const g=m.canvas.getContext('2d'),data=d.peaks;
+   g.clearRect(0,0,900,110);g.fillStyle=color;
+   if(ready&&data){
+     const n=data.length/2;
+     for(let x=0;x<900;x+=3){
+       let peak=0;
+       for(let j=Math.floor(n*x/900);j<n*(x+3)/900;j++)peak=Math.max(peak,data[2*j]||0);
+       const h=1+52*peak/255;g.fillRect(x,55-h,2,h*2)
+     }
+     if(a.type==='hot')d.hot.forEach((t,j)=>{
+       if(t==null)return;
+       g.fillStyle=j===a.key?'#fff':'#ffbe77';g.fillRect(Math.floor(t/d.duration*899),0,3,110)
+     })
+   }
+ }
+ txt(m.time,ready?time(d.st[0],true)+' · '+fmt(d.bpm*d.st[2])+' BPM':'—');
+ m.cursor.hidden=!ready;m.cursor.style.left=(ready?clamp(d.st[0]/d.duration,0,1)*100:0)+'%'
+}
+function samplerView(){
+ const body=$('#rBody');if(!body||tab!==0)return;
+ body.classList.toggle('stagePads',stageView);
+ body.classList.toggle('assigning',assigning);
+ marked($('#assignPads'),assigning);txt($('#assignPads'),assigning?'편집 완료':'할당 편집');
+ marked($('#padStage'),stageView);txt($('#padStage'),stageView?'축소':'패드 확대');
+ txt($('#padNote'),assigning?'패드를 선택하고 기능을 지정하세요.':'1–8 / ⇧1–8 · 파일 놓기')
+}
+function editBinding(i){
+ bank=i>>4;selected=i%16;tab=0;stageView=false;assigning=true;
+ if(opened){workspace('Remix');paint()}else workspace('Remix');
+ padRefresh()
+}
+function selectHit(j,v=1,perform=true){
+ selected=j;
+ const i=padIndex(),up=perform?routeHit(i,v):idle;
+ if(!stageView)paintPads();else padLabels();
+ return up
+}
+
 function displaySampler(){
  const body=$('#rBody');body.className='rxPage sampling';
  body.innerHTML=`<div class="rxCard samplerL">
  <div class="rLine"><strong class="rxTitle">PAD BANK</strong><div class="rLine">${button('bankA','A')}${button('bankB','B')}</div>
- ${sliderUI('sampleLevel','패드 볼륨',0,1,.01,rhythm.samples,pct(rhythm.samples))}
+ ${sliderUI('sampleLevel','샘플 음량',0,1,.01,rhythm.samples,pct(rhythm.samples))}
+ ${button('padStage','패드 확대')}
  ${button('padSilence','패드 정지')}</div>
  <div class="pGrid">${Array.from({length:16},(_,k)=>`<button type="button" class="rPad" style="--tone:${pads[k%8]}" data-map="r.pad${k}" data-rpad="${k}"><span></span><strong></strong><small></small></button>`).join('')}</div>
- <div class="rLine"><span class="note">패드 또는 편집기에 파일 놓기 · 1–8 / ⇧1–8</span><i class="grow"></i>${button('savePads','뱅크 저장')}${button('loadPads','불러오기')}</div></div><div class="rxCard editor" id="padEdit"></div>`;
+ <div class="rLine bankActions">${button('assignPads','할당 편집')}${button('padLayout','빠른 배치')}<span class="note" id="padNote"></span><i class="grow"></i>${button('savePads','뱅크 저장')}${button('loadPads','불러오기')}</div></div><div class="rxCard editor" id="padEdit"></div>`;
  bindDrop($('#padEdit'),padIndex);
- on('bankA',()=>{bank=0;padRefresh();paintPads()});on('bankB',()=>{bank=1;padRefresh();paintPads()});
- on('padSilence',()=>cmd(7));range('sampleLevel',v=>{rhythm.samples=v;updateBeat();save();return pct(v)});
+ const switchBank=k=>{cancelPointers();bank=k;padRefresh();paintPads()};
+ on('bankA',()=>switchBank(0));on('bankB',()=>switchBank(1));
+ on('assignPads',()=>{cancelPointers();assigning=!assigning;stageView=false;samplerView();paintPads()});
+ on('padLayout',layoutMenu);
+ on('padStage',()=>{cancelPointers();stageView=!stageView;assigning=false;samplerView();paintPads()});
+ samplerView();
+ on('padSilence',()=>{cancelPointers();releaseRoutes();cmd(7)});range('sampleLevel',v=>{rhythm.samples=v;updateBeat();save();return pct(v)});
  for(const b of $$('.rPad',root)){
    const j=+b.dataset.rpad;
    bindDrop(b,()=>16*bank+j);
-   const hit=()=>{selected=j;const release=playPad(padIndex());paintPads();return release};
+   const hit=()=>selectHit(j,1,!assigning);
    gesture(b,()=>({end:hit()}));
    b.onclick=e=>{if(!e.detail&&!e.pointerType){const up=hit();setTimeout(up,190)}}
  }
  on('savePads',async()=>{try{
    if(busyPads.size)throw Error('패드를 준비하고 있습니다. 잠시 후 다시 시도하세요.');
    const meta=slots.map(p=>{if(p.custom)return p;const {pcm,...cfg}=p;return cfg});
-   await local('kits','put','pads',meta);toast('A·B 뱅크 32개 패드를 이 브라우저에 저장했습니다.')
+   await local('kits','put','pads',{slots:meta,bindings});toast('A·B 뱅크 32개 패드를 이 브라우저에 저장했습니다.')
  }catch(e){notifyError(e)}});
  on('loadPads',async()=>{try{
    const meta=await local('kits','get','pads');
    if(!meta){toast('먼저 패드 뱅크를 저장하세요.');return}
-   cmd(7);cmd(17);
-   for(let j=0;j<32;j++)await upload(j,meta[j]);
+   const list=Array.isArray(meta)?meta:meta.slots,restored=StudioDocument.validateBindings(meta.bindings);
+   cancelPointers();releaseRoutes();cmd(7);cmd(17);
+   for(let j=0;j<32;j++)await upload(j,list[j]);
+   bindings=restored;lastLayout=null;
    padRefresh();if(opened&&tab===0)paintPads();toast('패드 뱅크를 불러왔습니다.')
  }catch(e){notifyError(e)}});
  paintPads()
 }
 function padLabels(){
  for(const b of $$('.rPad',root)){
-   const j=+b.dataset.rpad,p=slots[16*bank+j];
+   const j=+b.dataset.rpad,i=bank*16+j,p=slots[i],meta=actionInfo(i);
    b.classList.toggle('selected',j===selected);
-   txt($('span',b),letters[bank]+String(j+1).padStart(2,'0'));txt($('strong',b),p.name);
-   txt($('small',b),decoding.has(16*bank+j)?'준비 중…':['ONE SHOT','GATE','LOOP'][p.mode]);
-   b.title=p.name+' · '+(p.pcm.length/(p.sr*2)).toFixed(2)+'초'
+   b.classList.toggle('live',routedLive(i));
+   b.style.setProperty('--tone',meta?.tone||pads[j%8]);
+   txt($('span',b),padCode(i)+(meta?' · 덱 '+meta.tag:''));
+   txt($('strong',b),meta?.name||p.name);
+   txt($('small',b),decoding.has(i)?'준비 중…':meta?.hint||['ONE SHOT','GATE','LOOP'][p.mode]);
+   b.title=meta?.title||p.name+' · '+(p.pcm.length/(p.sr*2)).toFixed(2)+'초';
+   b.setAttribute('aria-label',padCode(i)+' · '+(meta?meta.tag+' 덱 · '+meta.name:p.name));
+   b.setAttribute('aria-keyshortcuts',(j>=8?'Shift+':'')+(j%8+1))
  }
 }
 async function putSample(i,p){
  if(!p.pcm.length||!p.sr)throw Error('빈 구간입니다.');
  if(p.pcm.length>p.sr*60)throw Error('30초 이내의 구간을 선택하세요.');
- await upload(i,sample(i,{...p,custom:true}));padRefresh();
+ await upload(i,sample(i,{...p,custom:true}));assign(i,null);lastLayout=null;padRefresh();
  if(opened&&tab===0)paintPads();toast(letters[i>>4]+(i%16+1)+' · '+p.name)
 }
 async function sampleFile(i,file){
@@ -326,8 +557,11 @@ function paintPads(){
  marked($('#bankA'),!bank);marked($('#bankB'),bank);padLabels();
  const i=padIndex(),p=slots[i],dur=p.pcm.length/2/p.sr,k=letters[bank]+String(selected+1).padStart(2,'0');
  const root=$('#padEdit');root.style.setProperty('--accent',pads[selected%8]);
+ padScreen=monitor=null;
+ if(stageView){root.replaceChildren();return}
+ if(bindings[i]){editAction(root,i,bindings[i]);return}
  const secs=t=>(t*dur).toFixed(3)+'s';
- root.innerHTML=`<div class="rLine"><b class="code">${k}</b><input id="padName" aria-label="패드 이름" maxlength="60" value="${sanitize(p.name)}">
+ root.innerHTML=modeBar(i,null)+`<div class="rLine"><b class="code">${k}</b><input id="padName" aria-label="패드 이름" maxlength="60" value="${sanitize(p.name)}">
  ${button('padFile','파일')}${button('padCapture','덱 루프')}<input type="file" id="sampleFile" hidden accept="audio/*,.wav,.mp3,.flac"></div>
  <div class="padScope" title="파일을 놓거나 파형을 눌러 그 위치부터 듣기">
   <canvas id="padWave"></canvas><div class="padSeek" tabindex="0" role="slider" aria-label="샘플 재생 위치"></div>
@@ -345,10 +579,11 @@ function paintPads(){
  ${sliderUI('pGain','볼륨',0,1.5,.01,p.gain,pct(p.gain))}${sliderUI('pPan','팬',-1,1,.01,p.pan,sval(Math.round(100*p.pan)))}
  ${sliderUI('pTune','음높이',-24,24,1,p.pitch,sval(p.pitch)+' 반음')}
  <label>박자 맞춤<select id="pSync">${[0,.5,1,2,4,8,16,32,64].map(x=>opt(x,x?x+'박':'자유',p.sync===x)).join('')}</select></label>
- <label>재생 방식<select id="pMode">${['원샷','누르는 동안','반복'].map((v,j)=>opt(j,v,p.mode===j)).join('')}</select></label>
+ <label>재생 방식<select id="pMode">${['원샷','누르는 동안 반복','반복 · 다시 눌러 정지'].map((v,j)=>opt(j,v,p.mode===j)).join('')}</select></label>
  <label>소리 끊기 그룹<select id="pChoke">${[0,1,2,3,4].map(x=>opt(x,x?'그룹 '+x:'없음',x===p.choke)).join('')}</select></label>
  </div>
  <div class="rLine"><span class="note" id="sampleTime"></span><i class="grow"></i>${button('cutStop','정지')}${button('pReset','기본음 복원')}</div>`;
+ bindModes(i,null);
  const area=$('.padScope',root);
  const draw=()=>{
    drawWave($('#padWave'),p.pcm,p.from,p.to,pads[selected%8]);
@@ -704,7 +939,7 @@ function displayStems(){
  <div class="partWave" data-wave="${k}"><canvas></canvas><i></i></div>
  <div class="partKnobs">${sliderUI('lev'+k,'볼륨',0,1.5,.01,r.vol,pct(r.vol))}${sliderUI('stemFilter'+k,'필터',-1,1,.01,r.filter,sval(Math.round(r.filter*100)))}${sliderUI('stemEcho'+k,'에코',0,1,.01,r.echo,pct(r.echo))}</div>
  <div class="sendBtns">${button('export'+k,'WAV')}${button('send'+k,'덱 '+lettr(target))}</div></div>`).join('')}</div>
- <div class="rLine partFoot"><span class="note">${s.method} · ${time(s.start/d.sr,true)} – ${time(s.end/d.sr,true)}</span>
+ <div class="rLine partFoot"><span class="note">${sanitize(s.method)} · ${time(s.start/d.sr,true)} – ${time(s.end/d.sr,true)}</span>
  ${button('listen','구간 재생')}<i class="grow"></i>
  <select aria-label="파트를 보낼 덱" id="sendDeck">${decks.map(x=>x.i===source?'':opt(x.i,lettr(x.i)+' 덱으로',x.i===target)).join('')}</select>${button('unload','분리 해제')}</div>`:`
  <div class="waiting"><div class="rxTitle">4 STEM MIXER</div>
@@ -749,12 +984,25 @@ function displayStems(){
  on('unload',async()=>{await io({kind:'detach',id:d.i});d.stems=null;if(d.view)$('.rackToggle',d.view).classList.remove('hasParts');lastAI='원곡으로 돌아왔습니다.';displayStems()})
 }
 function receive(v){
- if(v)perfState=v
+ if(!v)return;
+ const changed=perfState[8]!==v[8]||perfState[9]!==v[9];
+ perfState=v;
+ if(changed){
+   PerformancePads.frame(v);
+   if(opened&&tab===0){
+     lightRoutes();
+     padCursor()
+   }
+ }
 }
 function frame(){
  PerformancePads.frame(perfState);
  const [run,step,pattern,pending,fill,replace]=perfState;
  const lamp=$('i',toggle);lamp.hidden=!(run||perfState[8]||perfState[9]||job);
+ for(const deck of decks)if(deck.view&&deck.bank===4){
+   const first=bank*16+deck.i%2*8;
+   $$('.pad',deck.view).forEach((b,j)=>b.classList.toggle('lit',routedLive(first+j)))
+ }
  if(!opened)return;
  const d=current(),p=$('#rxPlay');if(!p)return;
  if(p._on!==d.st[1]){p._on=d.st[1];p.innerHTML=icon(d.st[1]?'pause':'play');marked(p,d.st[1])}
@@ -766,7 +1014,9 @@ function frame(){
  }
  if(tab===0){
    padCursor();
-   for(const b of $$('.rPad',root))b.classList.toggle('live',!!(perfState[8+bank]&(1<<+b.dataset.rpad)));
+   lightRoutes();updateMonitor();
+   const signature=source+'|'+decks.map(d=>d.hot.join(',')).join('|');
+   if(root._cueStamp!==signature){root._cueStamp=signature;refreshRoutes()}
  }else if(tab===1){
    const button=$('#beatRun');txt(button,run===2?'예약 취소':run?'■ 정지':'▶ 재생');marked(button,run);
    $('#fillBeat').disabled=!run;marked($('#fillBeat'),fill);
@@ -793,16 +1043,16 @@ function keyboard(e){
  if(e.code==='Space'&&!e.target.closest('.rPad')){e.preventDefault();if(!e.repeat)startDrum();return true}
  if(tab!==0||!/^Digit[1-8]$/.test(e.code))return false;
  e.preventDefault();
- if(!e.repeat){selected=+e.code.slice(5)-1+(e.shiftKey?8:0);const up=playPad(padIndex());heldKeys.set(e.code,up);paintPads()}
+ if(!e.repeat&&!heldKeys.has(e.code))heldKeys.set(e.code,selectHit(+e.code.slice(5)-1+(e.shiftKey?8:0),1,!assigning));
  return true
 }
-function mapName(k){return k.startsWith('side')?PerformancePads.label(k):k==='beat'?'드럼 재생':k.startsWith('pad')?'샘플 '+(1+ +k.slice(3)):k.startsWith('pt')?'패턴 '+letters[+k.slice(2)]:'드럼 '+(1+ +k.slice(3))}
+function mapName(k){return k.startsWith('side')?PerformancePads.label(k):k==='beat'?'드럼 재생':k.startsWith('pad')?'리믹스 패드 '+(1+ +k.slice(3)):k.startsWith('pt')?'패턴 '+letters[+k.slice(2)]:'드럼 '+(1+ +k.slice(3))}
 function midi(k,v){
  if(k.startsWith('side'))return PerformancePads.midi(k,v);
  init();
  if(k==='beat')startDrum();else if(k.startsWith('pad')){
-   const j=+k.slice(3);if(opened&&tab===0&&j!==selected){selected=j;paintPads()}
-   return playPad(bank*16+j,v)
+   const j=+k.slice(3);
+   return opened&&tab===0?selectHit(j,v,!assigning):routeHit(bank*16+j,v)
  }
  else if(k.startsWith('hit'))cmd(18,v,0,+k.slice(3));else if(k.startsWith('pt'))selectPat(+k.slice(2))
 }
@@ -816,12 +1066,27 @@ function updateSlot(i,patch){
 async function resetSlot(i){
  await upload(i,sample(i));padRefresh();if(opened&&tab===0)paintPads()
 }
-function hit(i,amp,seconds){
- if(!seconds)return playPad(i,amp);
- init();cmd(24,seconds,amp,i);
- return ()=>cmd(25,0,0,i)
+function hit(i,amp,seconds){return routeHit(i,amp,seconds)}
+function saved(){
+ return {slots,bindings,rhythm,kit,bank,selected,edit,tool,chain,follow,selectedPreset,source,tab,scope,target}
 }
-return {hit,prepareSlot,halt:i=>cmd(2,0,0,i),sampleFile,putSample,resetSlot,updateSlot,get open(){return opened},enter:open,close,focus,frame,receive,reply,keyboard,deckPad,labelPad,loaded,midi,mapName,io,synth,local,getAudio,getSlot:i=>slots[i],init,get drum(){return perfState[0]}}
+async function restoreProject(s,media){
+ running.clear();assigning=stageView=false;lastLayout=null;bindings=StudioDocument.validateBindings(s?.bindings);
+ initialized=true;lastAI='';undo=null;
+ rhythm=s?.rhythm||{...initial(),patterns:Array.from({length:4},()=>Array(128).fill(0))};kit=s?.kit||0;bank=s?.bank||0;selected=s?.selected||0;edit=s?.edit||0;
+ tool=s?.tool||0;chain=!!s?.chain;follow=s?.follow??-1;selectedPreset=s?.selectedPreset||0;
+ source=s?.source||0;tab=s?.tab||0;scope=s?.scope||'preview';target=s?.target??1;
+ slots=s?.slots||Array.from({length:32},(_,i)=>sample(i));
+ for(let k=0;k<32;k++)await upload(k,slots[k]);
+ for(let k=0;k<4;k++)sendPattern(k);
+ updateBeat();cmd(11,0,0,edit);cmd(12,+chain);cmd(19,follow);
+ for(const d of decks){
+    const a=media?.[d.i]?.stems;
+    if(a){await io({kind:'attach',id:d.i,start:a.start,parts:a.parts});d.stems=a;syncParts(d)}
+ }
+ padRefresh();if(opened)paint()
+}
+return {saved,restoreProject,editBinding,routeHit,actionInfo,routedLive,releaseRoute,get busy(){return !!(job||busyPads.size||decoding.size)},hit,prepareSlot,halt:i=>cmd(2,0,0,i),sampleFile,putSample,resetSlot,updateSlot,get open(){return opened},enter:open,close,focus,frame,receive,reply,keyboard,deckPad,labelPad,loaded,midi,mapName,io,synth,local,getAudio,getSlot:i=>slots[i],init,get drum(){return perfState[0]}}
 })();
 
 

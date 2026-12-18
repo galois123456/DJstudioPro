@@ -9,6 +9,7 @@ const $$=(s,root=document)=>{const list=[...root.querySelectorAll(s)];if(root===
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), fmt=x=>x.toFixed(2), lettr=i=>'ABCD'[i];
 const sanitize=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const icons={
+ loopStation:'M8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0M4 8a9 9 0 1 1-1 6M4 3v5h5',
  notation:'M2 5h20M2 9h20M2 13h20M2 17h20M15 17V3m0 14a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
  scan:'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5m-1-4h20M8 8h8m-8 8h8',
  windows:'M8 4h13v11h-3M3 9h13v11H3zM6 12h7',
@@ -63,6 +64,7 @@ const colors=['#47edce','#ff995a','#bba0ff','#ff78ac'];
 const pads=['#39e6c6','#50b9ff','#ad95ff','#ff8a8c','#ffba5d','#fa78bf','#72dc84','#ffd86b'];
 const names=['Midnight Tide','Solar Drift','Violet Air','Rose Atlas'];
 const bpms=[120,128,116,124];
+let demoLoad=true;
 let library=names.map((name,id)=>({name,id,bpm:bpms[id],demo:true,key:'demo-v1-'+id})), active=[0,1];
 library.push({id:4,name:'Scratch Lab · 스크래치 연습',key:'scratch-lab-110',bpm:120,demo:true,practice:true});
 const stemLesson={id:5,name:'Stem Lab · AI 분리 연습',key:'stem-lab-111',bpm:120,demo:true,lesson:true};
@@ -81,7 +83,7 @@ const padFX=[['ECHO',1,.5,.77,.65],['PING',2,.25,.82,.72],['VERB',4,1,.86,.77],[
 const fractions=[[.125,'⅛'],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[.75,'¾'],[1,'1'],[1.5,'1½'],[2,'2']];
 const freshFX=()=>[{type:1,beat:.5,amount:.47,wet:.38,enabled:false},{type:4,beat:1,amount:.47,wet:.26,enabled:false}];
 const newChannel=i=>({mute:false,solo:false,pan:.5,comp:0,kills:0,assign:i%2?1:-1});
-const extra=i=>({lock:true,semi:0,fx:freshFX(),ch:newChannel(i),padHeld:[],rack:false,fxPage:0});
+const extra=i=>({lock:true,semi:0,fx:freshFX(),ch:newChannel(i),rollHeld:[],padHeld:[],rack:false,fxPage:0});
 let fullMixer=false;
 const busDefaults=()=>({curve:0,reverse:false,mono:false,ceil:1,lo:.5,mid:.5,hi:.5});
 let bus=busDefaults();
@@ -99,12 +101,12 @@ function showPitch(d){
    btn.textContent=d.lock&&d.semi?'KEY '+(d.semi>0?'+':'')+d.semi:'KEY LOCK';
  }
 }
-function padEffect(d,j){
- const token={j};d.padHeld.push(token);
+function padEffect(d,j,depth){
+ const token={j,depth};d.padHeld.push(token);
  function apply(){
    if(!d.padHeld.length){ctrl(d.i,35,8,0);return}
-   const [,type,beat,wet,amount]=padFX[d.padHeld.at(-1).j];
-   ctrl(d.i,33,8,type);ctrl(d.i,34,8,beat);ctrl(d.i,36,8,amount);ctrl(d.i,35,8,wet);
+   const top=d.padHeld.at(-1),[,type,beat,wet,amount]=padFX[top.j];
+   ctrl(d.i,33,8,type);ctrl(d.i,34,8,beat);ctrl(d.i,36,8,amount);ctrl(d.i,35,8,top.depth??wet);
  }
  apply();
  return ()=>{d.padHeld=d.padHeld.filter(k=>k!==token);apply()};
@@ -137,7 +139,7 @@ function reflectFX(d){
  const cards=$$('.processor',rack);
  cards.forEach(card=>{
    const k=+card.dataset.slot,f=d.fx[k],btn=$('.fxSwitch',card),hasBeat=[1,2,3,5,6,7,10].includes(f.type);
-   marked(btn,f.enabled);btn.textContent=(k+1)+(f.enabled?' ON':' OFF');
+   if(!f)return;marked(btn,f.enabled);btn.textContent=(k+1)+(f.enabled?' ON':' OFF');
    card.classList.toggle('running',f.enabled);
    $('.fxParam',card).textContent=parameters[f.type];
    const select=$('.fxBeats',card);
@@ -228,7 +230,7 @@ function mixAlert(d){
  const soloOther=decks.some(x=>x.ch.solo)&&!d.ch.solo;
  const alerts=[d.ch.mute?'MUTE':d.ch.solo?'SOLO':soloOther?'SOLO 대기':'',d.ch.kills?'EQ KILL':'',d.ch.assign===0?'THRU':d.ch.assign===(d.i%2?1:-1)?'':d.ch.assign===1?'CF R':'CF L'].filter(Boolean);
  item.classList.toggle('mixAlert',!!alerts.length);
- item.textContent=alerts.length?alerts.join(' · '):d.track?(d.track.demo?'Studio Originals  ·  DEMO':d.track.file.name.split('.').pop().toUpperCase()+'  ·  '+time(d.duration)):'DEMO';
+ item.textContent=alerts.length?alerts.join(' · '):d.track?(d.track.demo?'Studio Originals  ·  DEMO':d.track.file.name.split('.').pop().toUpperCase()+'  ·  '+time(d.duration)):(demoLoad?'DEMO':'음원 없음');
 }
 
 const busEQ=['lo','mid','hi'];
@@ -346,7 +348,7 @@ function toggleMixer(){
  cancelPointers();fullMixer=!fullMixer;
  Windows.shell('Mixer').classList.toggle('wide',fullMixer);
 
- if(fullMixer){renderMixer();for(const d of decks)if(!d.loading&&!d.track)load(d,library[d.i])}else $('#proMixer').replaceChildren();
+ if(fullMixer){renderMixer();for(const d of decks)if(demoLoad&&!d.loading&&!d.track)load(d,library[d.i])}else $('#proMixer').replaceChildren();
  Desk.build();
 }
 function updateProFrame(st){
@@ -424,7 +426,7 @@ function drawSpindle(d,r,st){
 
 for(const d of decks)Object.assign(d,extra(d.i));
 let view='Deck';
-const studioTabs=['Deck','Live','Arrange','Remix','Mixer'];
+const studioTabs=['Deck','Live','Station','Arrange','Remix','Mixer'];
 function workspace(next){
  if(!studioTabs.includes(next))return;
  if(panelsOut.has(next)){Windows.focus(next);return}
@@ -434,11 +436,11 @@ function workspace(next){
 for(const k of studioTabs){
  const el=$('#show'+k);marked(el,view===k);el.onclick=()=>workspace(k)
 }
-let timer,zoom=1,route=0,recording=false,recordPending=false,mixVal=.5,masterVol=.75,muted=false,phoneVol=.5,phoneMix=0;
+let mixMeters=null,timer,zoom=1,route=0,recording=false,recordPending=false,mixVal=.5,masterVol=.75,muted=false,phoneVol=.5,phoneMix=0;
 function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');for(const {doc} of panelsOut.values()){const status=doc.querySelector('.notice');if(status)status.textContent=s}clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('show'),2600)}
 function modal(title,s){cancelPointers();Windows.placeDialog();$('.dialogHead h2').textContent=title;content.innerHTML=s;dialog.showModal();dialog.scrollTop=0}
 $('#close').onclick=()=>dialog.close();
-dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+dialog.addEventListener('click',e=>{if(e.target===dialog&&!Projects.working){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 function time(s,tenth=false){s=Math.max(0,s)||0;return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')+(tenth?'.'+Math.floor(s*10)%10:'')}
 function blobURL(s){return URL.createObjectURL(new Blob([s],{type:'text/javascript'}))}
 function setStatus(s){$('#status span').textContent=s}
@@ -510,6 +512,7 @@ function wake(){
   return boot;
 }
 function receive(m){
+  if(m.kind==='stationEvent'){Station.event(m);return}
   if(m.kind==='rollNote'||m.kind==='rollEnd'){Piano.receive(m);return}
   if(m.kind==='take'){Arrange.receiveTake(m);return}
   if(m.kind==='reply'){Remix.reply(m);return}
@@ -517,17 +520,18 @@ function receive(m){
     const d=m.id===4?Live.rack:decks[m.id];if(d.fx[m.slot]){d.fx[m.slot].enabled=false;reflectFX(d)}
     toast(m.error);return;
   }
-  if(m.kind==='state'){MasterTransport.receive(m);RegionEditor.receive(m.preview);Desk.receive(m.desk);Piano.receive(m);Remix.receive(m.performance);Live.receive(m.live);Arrange.receive(m.song)}
+  if(m.kind==='state'){mixMeters=m.meters;MasterTransport.receive(m);Station.receive(m.station);RegionEditor.receive(m.preview);Desk.receive(m.desk);Piano.receive(m);Remix.receive(m.performance);Live.receive(m.live);Arrange.receive(m.song)}
   if(m.kind==='state'){for(let i=0;i<4;i++)if(decks[i].ready)decks[i].st=m.data.subarray(17*i,17*i+17);return}
   if(m.kind==='pcm'){onRecording(m);return}
   const d=decks[m.id];
   if(m.kind==='loaded'){
+    if(m.key)Remix.reply(m);
     d.ready=true;d.loading=false;Remix.loaded(d);
     if(d.rollback)delete d.rollback;
     mixerUpdate(d);
     if(d.view){d.view.classList.remove('loading');drawLabels(d);refreshPads(d);}
   }
-  if(m.kind==='failed'){if(d.rollback){let view=d.view,refs=d.refs;Object.assign(d,d.rollback,{view,refs});delete d.rollback;if(view){drawLabels(d);refreshPads(d);bindMixer(d.i%2)}}fail(d,m.error)}
+  if(m.kind==='failed'){if(m.key)Remix.reply(m);if(d.rollback){let view=d.view,refs=d.refs;Object.assign(d,d.rollback,{view,refs});delete d.rollback;if(view){drawLabels(d);refreshPads(d);bindMixer(d.i%2)}}fail(d,m.error)}
 }
 const url=blobURL(trackCode);
 worker=new Worker(url);worker.addEventListener('message',()=>URL.revokeObjectURL(url),{once:true});
@@ -535,7 +539,7 @@ worker.onmessage=({data:m})=>finishTrack(m);
 worker.onerror=e=>{console.error(e);decks.filter(d=>d.loading).forEach(d=>fail(d,'음원 처리기를 시작하지 못했습니다.'))};
 function fail(d,message){d.loading=false;mixerUpdate(d);d.view?.classList.remove('loading');toast(message);setStatus('불러오기 실패')}
 function remember(d){
-  if(d.track)storage.set('grid:'+d.track.key,{bpm:d.bpm,offset:d.offset,hot:d.hot});
+  if(d.track)d.track.gridMemo={bpm:d.bpm,offset:d.offset,hot:d.hot.slice()};
 }
 function eqGain(x){return x<.5?x*2:Math.pow(10,(x-.5)*.9)}
 function valParam(key,x){
@@ -548,7 +552,7 @@ function finishTrack(m){
  if(m.token!==d.token)return;
  if(m.error){fail(d,'음원을 처리할 수 없습니다.');return}
  const t=d.next, duration=m.pcm.length/(2*m.sr);
- const prev=storage.get('grid:'+t.key,null);
+ const prev=t.gridMemo||(demoLoad?storage.get('grid:'+t.key,null):null);
  let bpm=prev?.bpm||t.sourceGrid?.bpm||m.bpm||120;
  let offset=prev?.offset??t.sourceGrid?.offset??m.offset??0;
  let hot=prev?.hot||Array.from({length:8},(_,j)=>t.lesson?(j<4?2*j:null):t.practice?1+2*j:m.demo&&j<4?j*32*60/bpm:null);
@@ -625,7 +629,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPoint
 document.addEventListener('pointerdown',e=>{if(!learn)wake()},true);
 document.addEventListener('touchend',()=>{if(audio&&audio.state!=='running')wake()},{passive:true});
 function actionable(d){
- if(d.loading||!d.track){toast('음원을 준비하고 있습니다.');return false}
+ if(d.loading||!d.track){toast(d.loading?'음원을 준비하고 있습니다.':'곡 열기에서 음원을 선택하세요.');return false}
  wake();return true;
 }
 function button(d,k,el,fn){
@@ -645,7 +649,7 @@ function command(d,key){
     if(d.st[7]>=0){ctrl(i,9,-1);return}
     if(!m.track||m.loading){toast('반대편 덱에 곡을 먼저 올려 주세요.');return}
     const r=m.bpm*m.st[2]/d.bpm;
-    if(r<.5||r>2){toast('BPM 범위를 벗어났습니다. 두 곡의 박자를 확인하세요.');return}
+    if(r<.1||r>4){toast('BPM 범위를 벗어났습니다. 두 곡의 박자를 확인하세요.');return}
     ctrl(i,9,m.i);toast(lettr(i)+' → '+lettr(m.i)+'  ·  '+fmt(m.bpm*m.st[2])+' BPM');
  }
  if(key==='loop'){if(!d.st[3]&&d.len*60/d.bpm>d.duration+.00001){toast('곡보다 긴 루프입니다. 루프 길이를 줄이세요.');return}ctrl(i,6,d.st[3]?0:d.len)}
@@ -660,18 +664,18 @@ function command(d,key){
  if(key==='vinyl')d.vinyl=!d.vinyl;
  if(key==='key')keyLock(d,!d.lock);
  if(key==='pfl'){
-   if(!route){openPrefs();return}
+   if(!route){openPrefs('audio');return}
    ctrl(i,19,!d.st[10]?1:0);
  }
  if(key.startsWith('pad'))return triggerPad(d,+key.slice(3));
  if(key==='power')ctrl(i,2,1);
 }
 const beatLabel=n=>n<1?'1/'+Math.round(1/n):String(n);
-function triggerPad(d,j){
-  if(d.bank===4)return Remix.deckPad(d,j);
-  if(d.bank===3)return padEffect(d,j);
-  if(d.bank===0){
-    if(d.clear){
+function triggerPad(d,j,bank=d.bank,clear=d.clear,depth){
+  if(bank===4)return Remix.deckPad(d,j);
+  if(bank===3)return padEffect(d,j,depth);
+  if(bank===0){
+    if(clear){
       if(d.hot[j]!==null){d.undo=[j,d.hot[j]];d.hot[j]=null;toast('핫큐 삭제 · 그리드 설정에서 복원 가능')}
       d.clear=false;remember(d);refreshPads(d);return;
     }
@@ -679,9 +683,18 @@ function triggerPad(d,j){
     const step=60/d.bpm;
     d.hot[j]=clamp(d.grid?Math.round((d.st[0]-d.offset)/step)*step+d.offset:d.st[0],0,d.duration-1/d.sr);
     remember(d);refreshPads(d);
-  }else if(d.bank===1){
-    if(d.st[3]){toast('기존 루프를 먼저 해제하세요.');return}
-    ctrl(d.i,27,2**(j-5));return ()=>ctrl(d.i,28);
+  }else if(bank===1){
+    if(d.st[3]&&!d.st[11]&&!d.rollHeld.length){toast('기존 루프를 먼저 해제하세요.');return}
+    const token={beats:2**(j-5)};
+    if(d.rollHeld.length)ctrl(d.i,28);
+    d.rollHeld.push(token);ctrl(d.i,27,token.beats);
+    return ()=>{
+      const k=d.rollHeld.indexOf(token);if(k<0)return;
+      d.rollHeld.splice(k,1);
+      if(k===d.rollHeld.length){
+        ctrl(d.i,28);if(k)ctrl(d.i,27,d.rollHeld[k-1].beats)
+      }
+    };
   }else ctrl(d.i,18,[-16,-8,-4,-1,1,4,8,16][j]);
 }
 function refreshPads(d){
@@ -702,18 +715,18 @@ function refreshPads(d){
 function drawLabels(d){
  const r=d.view;if(!r)return;
  $('.trackInfo strong',r).textContent=d.name;
- $('.trackInfo small',r).textContent=d.track?(d.track.demo?'Studio Originals  ·  DEMO':d.track.file.name.split('.').pop().toUpperCase()+'  ·  '+time(d.duration)):'DEMO';
+ $('.trackInfo small',r).textContent=d.track?(d.track.demo?'Studio Originals  ·  DEMO':d.track.file.name.split('.').pop().toUpperCase()+'  ·  '+time(d.duration)):(demoLoad?'DEMO':'음원 없음');
  $('.loop span',r).textContent=beatLabel(d.len)+' LOOP';
  $('.art',r).innerHTML=artwork(d.i);$('.discLabel',r).innerHTML=artwork(d.i);
  r.classList.toggle('loading',d.loading);mixAlert(d);
 }
-// The centre detent is always unity. The upper half covers 100–200%, the lower half 50–100%.
-function deckRate(x){return Math.round(clamp(x<=.5?.5+x:2*x,.5,2)*10000)/10000}
-function ratePosition(r){return clamp(r<=1?r-.5:r/2,0,1)}
+// Half of the fader travel covers 80–120%. Centre detent = unity.
+function deckRate(x){return Math.round(clamp(x<.25?.1+2.8*x:x<=.75?.6+.8*x:1.2+11.2*(x-.75),.1,4)*10000)/10000}
+function ratePosition(r){return clamp(r<.8?(r-.1)/2.8:r<=1.2?(r-.6)/.8:.75+(r-1.2)/11.2,0,1)}
 function rateLabel(r){return (r*100).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')+'%'}
 function slider(el,read,write,home,kind='vertical'){
  const horizontal=kind==='cross',tempo=kind==='tempo';
- el.setAttribute('aria-valuemin',tempo?50:0);el.setAttribute('aria-valuemax',tempo?200:100);
+ el.setAttribute('aria-valuemin',tempo?10:0);el.setAttribute('aria-valuemax',tempo?400:100);
  gesture(el,e=>{
    const rect=el.getBoundingClientRect();
    const get=ev=>horizontal?(ev.clientX-rect.left)/rect.width:(ev.clientY-rect.top)/rect.height;
@@ -807,7 +820,7 @@ function choose(i){
   </div>
   <div class="overview"><canvas aria-label="전체 파형"></canvas></div>
   <div class="stage">
-    <div class="vspeed"><span>TEMPO</span><small>200%</small><div class="fader" role="slider" tabindex="0" aria-label="${label} 템포"><i></i><s></s></div><small>50%</small><button class="speedReset" title="원속 100%로 복귀">100%</button></div>
+    <div class="vspeed"><span>TEMPO</span><small>400%</small><div class="fader" role="slider" tabindex="0" aria-label="${label} 템포"><i></i><s></s></div><small>10%</small><button class="speedReset" title="템포 직접 입력 · 두 번 누르면 100%">100%</button></div>
     <div class="discSpace"><div class="platter" title="VINYL 켜짐 · 원판 전체 스크래치 / 꺼짐 · 속도 보정"><div class="disc"><div class="recordGroove"></div><div class="discLabel"></div><div class="needle"></div><div class="spindle"></div><div class="motion"></div></div></div></div>
     <div class="tower"><button class="hard sync" title="반대편 덱에 박자와 템포 맞추기">SYNC</button><button class="hard key" title="템포 변경 시 음높이 유지">KEY LOCK</button><button class="hard vinyl on" title="윗면 스크래치 모드">VINYL</button><button class="hard slip" title="스크래치 후 원래 박자로 복귀">SLIP</button><button class="hard reverse" title="역재생">REV</button></div>
   </div>
@@ -837,7 +850,7 @@ function choose(i){
  $$('.pad',root).forEach((b,j)=>press(d,'pad'+j,b,()=>triggerPad(d,j)));
  const tf=$('.fader',root);
  tf.dataset.map=i+'.tempo';slider(tf,()=>ratePosition(d.st[2]),x=>ctrl(i,2,deckRate(x)),.5,'tempo');
- $('.speedReset',root).onclick=()=>command(d,'power');
+ bindTempo($('.speedReset',root),d);
  const jog=$('.platter',root);
  connectPlatter(d,jog);
  gesture($('.overview',root),e=>{
@@ -848,7 +861,7 @@ function choose(i){
    big:$('canvas',wave),mini:$('.overview canvas',root),meter:$('#ch'+side+' .meter'),phones:$('#ch'+side+' .phones')};
  for(let k of ['play','reverse','slip','vinyl','loop','sync'])d.refs[k]=$('.'+k,root);
  if(side===deckFocus)d.refs.play.setAttribute('aria-keyshortcuts','Space');
- if(!d.track&&!d.loading)load(d,library[i]);
+ if(demoLoad&&!d.track&&!d.loading)load(d,library[i]);
 }
 function setupScope(){
  $('#scopes').innerHTML=[0,1].map(s=>`<div id="scope${s}" class="waveRow"><div class="waveTime"><strong></strong><span><span class="now">00:00.0</span><small>−00:00</small></span></div><div class="wavePlace"><canvas aria-label="확대 음원 파형"></canvas></div><button class="bpm" title="박자 그리드와 수동 루프 설정"><strong>120.00</strong><small>BPM ${icon('grid')}</small></button></div>`).join('');
@@ -962,6 +975,7 @@ function drawStudio(now){
    level(r.meter,st[14]);for(const el of $$('.switch button',d.view))el.classList.toggle('live',!!decks[+el.dataset.id].st[1]);
  }
  let st=decks.find(d=>d.ready)?.st;
+ if(!st&&mixMeters)st={15:mixMeters[0],16:mixMeters[1]};
  if(st){level($('#vuL'),st[15]);level($('#vuR'),st[16])}
  updateProFrame(st);Remix.frame(now);Live.frame();Arrange.frame();Desk.frame(now);Piano.frame();
  if(recording)txt($('#record span'),time(recFrames/audio.sampleRate));
@@ -1001,8 +1015,8 @@ function setRoute(v){
  route=v;msg({kind:'route',mode:v});Desk.routed();
  $('#output').innerHTML=icon('phones')+['스테레오','분리 출력','4채널 출력','6채널 출력','4채널 부스'][v];
 }
-function openPrefs(){
- modal('오디오 설정',`<label class="settingsFlag"><input id="advancedToggle" type="checkbox" ${Desk.expert?'checked':''}>고급 믹서</label>
+function openPrefs(page='project'){
+ modal('설정',`${Projects.tabs()}<div id="prefsAudio" data-prefs-pane="audio"><label class="settingsFlag"><input id="advancedToggle" type="checkbox" ${Desk.expert?'checked':''}>고급 믹서</label>
  <p>켜면 4CH 믹서에서 10채널 통합 믹서와 고급 효과를 엽니다. 끄면 추가 처리를 우회하고 라이브 마이크 연결과 부스 출력을 해제합니다.</p>
  <div class="row"><button id="popPrefs" class="soft">${icon('windows')} 추가 창 관리</button></div><hr><h3>턴테이블</h3>
  <div class="row"><label for="rpm">회전 속도</label><select id="rpm"><option value="33">33⅓ RPM</option><option value="45">45 RPM</option></select></div>
@@ -1019,7 +1033,8 @@ function openPrefs(){
  <div class="row"><label>헤드폰 음량</label><input type="range" id="phoneVol" min="0" max="1" step=".01" value="${phoneVol}"></div>
  <div class="row"><label>CUE</label><input type="range" aria-label="미리듣기 비율" id="phoneMix" min="0" max="1" step=".01" value="${phoneMix}"><label>MASTER</label></div>
  <div class="row"><button class="soft" id="muteAll">${muted?'마스터 음소거 해제':'마스터 음소거'}</button><button class="soft" id="reset">믹서 기본값 복원</button></div>
- <p>${backend||'엔진 준비 중'} · ${audio?.sampleRate||'—'} Hz · ${channels}채널<br>녹음은 출력 분리 전 마스터를 사용합니다. 장치를 바꾼 뒤에는 배선을 확인하세요.</p>`);
+ <p>${backend||'엔진 준비 중'} · ${audio?.sampleRate||'—'} Hz · ${channels}채널<br>녹음은 출력 분리 전 마스터를 사용합니다. 장치를 바꾼 뒤에는 배선을 확인하세요.</p></div>`);
+ Projects.bind(typeof page==='string'?page:'project');
  $('#advancedToggle').onchange=e=>{Desk.enable(e.target.checked);dialog.close();toast(Desk.expert?'고급 믹서 켜짐 · 4CH 믹서에서 확인하세요.':'기본 4채널 믹서로 돌아왔습니다.')};
  $('#popPrefs').onclick=()=>{dialog.close();Windows.menu()};
  const showCoast=()=>txt($('#coastTime'),vinylPrefs.coast.toFixed(2)+'초');showCoast();
@@ -1038,12 +1053,12 @@ function openPrefs(){
 function setVolume(x){$('#master').value=masterVol=x;ctrl(0,51,x);displayBus()}
 $('#master').oninput=e=>setVolume(+e.target.value);
 $('#mute').onclick=()=>{muted=!muted;ctrl(0,54,+muted);$('#mute').classList.toggle('muted',muted);$('#mute').innerHTML=icon(muted?'muted':'volume')};
-$('#output').onclick=$('#prefs').onclick=openPrefs;
+$('#output').onclick=()=>openPrefs('audio');$('#prefs').onclick=()=>openPrefs();
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(route){setRoute(0);toast('출력 장치 변경 감지 · CUE를 껐습니다.')}});
 
 function openLibrary(){
  modal('음악 보관함',`<div class="row"><input id="search" placeholder="곡 제목 검색" type="search"><button id="import" class="soft ok">${icon('folder')}파일 추가</button></div>
- <p>곡 옆의 덱을 누르면 바로 불러옵니다. 불러온 파일은 현재 창에서만 유지하며 음원을 서버로 전송하지 않습니다.</p><div id="list"></div>`);
+ <p>곡 옆의 덱을 누르면 바로 불러옵니다. 설정에서 프로젝트를 저장하면 보관함 음원이 포함됩니다. 음원은 서버로 전송되지 않습니다.</p><div id="list"></div>`);
  $('#import').onclick=()=>pick();
  const draw=()=>{
    const q=$('#search').value.toLowerCase();
@@ -1071,7 +1086,7 @@ function onRecording(m){
    const result=wav(chunks,recFrames,audio.sampleRate);
    const stamp=new Date(),local=new Date(+stamp-stamp.getTimezoneOffset()*60000);
    const name='DJ_Mix_'+local.toISOString().slice(0,19).replace(/[T:]/g,'-')+'.wav';
-   history.unshift({name,url:URL.createObjectURL(result),duration:recFrames/audio.sampleRate,size:result.size});
+   history.unshift({name,blob:result,url:URL.createObjectURL(result),duration:recFrames/audio.sampleRate,size:result.size});
    chunks=[];$('#record').classList.remove('recording');txt($('#record span'),'녹음');txt($('#recCount'),history.length);
    if(dialog.open)dialog.close();openRecordings();
  }else if(recFrames/audio.sampleRate>=900&&!recordPending){stopRec()}
@@ -1084,6 +1099,7 @@ function openRecordings(){
 dialog.addEventListener('close',()=>{$$('audio',content).forEach(a=>a.pause())});
 function stopRec(){recordPending=true;msg({kind:'rec',on:false})}
 $('#record').onclick=async()=>{
+ if(!recording&&Station.mode==='station')return Station.run('record');
  if(recordPending)return;await wake();
  if(recording){stopRec();return}
  if(!send||audio.state!=='running'){toast('오디오를 시작한 뒤 녹음을 다시 누르세요.');return}
@@ -1091,12 +1107,13 @@ $('#record').onclick=async()=>{
  $('#record').classList.add('recording');msg({kind:'rec',on:true});toast('마스터 녹음 시작 · 다시 누르면 종료합니다.');
 };
 $('#recordings').onclick=openRecordings;
-window.addEventListener('beforeunload',e=>{if(recording||MasterTransport.held||Piano.dirty||Desk.mic||Live.running||Arrange.running||Arrange.dirty||decks.some(d=>d.st[1])){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(recording||Station.active||MasterTransport.held||Piano.dirty||Desk.mic||Live.running||Arrange.running||Arrange.dirty||decks.some(d=>d.st[1])){e.preventDefault();e.returnValue=''}});
 
 // MIDI Learn uses the incoming port, channel, note or CC. No fixed hardware assignments.
 let midiAccess=null, learn=false, selection='', mappings=storage.get('midi',{}), midiHeld=new Map(),midiErr='',touched=new Set(),lastCC=new Map();
 function mapLabel(key){
  const [id,k]=key.split('.');
+ if(id==='z')return Station.mapName(k);
  if(id==='r')return Remix.mapName(k);
  if(id==='l')return Live.mapName(k);
  if(id==='x')return Desk.mapName(k);
@@ -1117,11 +1134,11 @@ function openMidi(){
      midiAccess=await navigator.requestMIDIAccess({sysex:false});midiErr='';
      const connect=()=>{
        for(const p of midiAccess.inputs.values())p.onmidimessage=handleMidi;
-       if([...midiAccess.inputs.values()].some(p=>p.state==='disconnected')||!midiAccess.inputs.size){for(let f of midiHeld.values())f?.();midiHeld.clear();Piano.releaseAll()}
+       if([...midiAccess.inputs.values()].some(p=>p.state==='disconnected')||!midiAccess.inputs.size){for(let f of midiHeld.values())f?.();midiHeld.clear();Station.hush();Piano.releaseAll()}
        light($('#midi'),[...midiAccess.inputs.values()].some(p=>p.state==='connected'));
      };
      midiAccess.onstatechange=e=>{
-       if(e.port.state==='disconnected'){for(let f of midiHeld.values())f?.();midiHeld.clear();Piano.releaseAll();touched.clear()}
+       if(e.port.state==='disconnected'){for(let f of midiHeld.values())f?.();midiHeld.clear();Station.hush();Piano.releaseAll();touched.clear()}
        connect();
        if(dialog.open&&$('#ports'))$('#ports').textContent=[...midiAccess.inputs.values()].map(p=>p.name).join(' · ')||'연결된 장치 없음';
      };connect();openMidi();
@@ -1140,6 +1157,7 @@ function learnClicks(doc){for(const name of ['pointerdown','click'])doc.addEvent
 },true)}
 learnClicks(document);
 function handleMidi(e){
+ if(typeof Projects!=='undefined'&&Projects.working)return;
  const [s,n,v]=e.data,type=s&240;
  if(![128,144,176].includes(type))return;
  const key=[e.currentTarget?.name||'MIDI',1+(s&15),type===176?'CC':'Note',n].join(' / ');
@@ -1158,6 +1176,11 @@ function handleMidi(e){
     }
     return
  }
+ if(mappings[key]?.startsWith('z.')){
+    if(off)midiHeld.delete(key);else if(!midiHeld.has(key)){midiHeld.set(key,undefined);Station.midi(mappings[key].slice(2))}
+    return
+ }
+ if(!mappings[key]&&Station.instrument(s,n,v,key))return;
  if(typeof Piano!=='undefined'&&Piano.midi(s,n,v,key))return;
  if(!Object.hasOwn(mappings,key))return;
  const [target,k]=mappings[key].split('.'),d=decks[+target];
@@ -1224,6 +1247,8 @@ function deckTransportKey(e){
 }
 $$('#switcher button').forEach(b=>b.onclick=()=>switchView(+b.dataset.side));
 $('#help').onclick=()=>modal('빠른 시작',`
+ <h3>프로젝트</h3><p>설정 → 프로젝트에서 작업 전체를 수동으로 저장하세요. 다른 기기로 이동할 때는 .djstudio 파일을 사용하세요. 새 프로젝트를 만들거나 불러오면 모든 화면이 함께 바뀌고 재생은 멈춘 상태로 열립니다.</p>
+ <h3>루프 스테이션</h3><p>입력을 고르고 REC를 누르면 지정한 마디만큼 녹음한 뒤 반복합니다. DUB도 지정한 길이를 사용합니다. 짧은 원본은 반복하고 긴 원본은 지정한 구간만 남깁니다. 실행 취소로 이전 길이를 복원합니다. 첫 루프를 고르면 가장 먼저 완성한 루프 길이에 맞춥니다. 자유 길이는 REC를 다시 눌러 마칩니다. 1~8은 트랙 선택, R은 녹음, Space는 재생·정지, Z는 실행 취소, Shift+Z는 다시 실행, S는 루프 전체 정지입니다. 하단 루퍼에서 다른 화면과 함께 조작하세요.</p>
  <h3>마스터 정지와 재생</h3><p>상단 ■는 덱, 루프, 드럼, 패드, 멀티트랙, 피아노 롤을 함께 일시정지합니다. ▶를 누르면 방금 멈춘 소리만 이어집니다. 덱 하나만 재생하고 싶다면 그 덱의 재생 버튼을 누르세요. 전체가 멈춘 동안에는 녹음 시간도 진행되지 않습니다.</p>
  <h3>덱과 샘플러 패드</h3><p>덱 왼쪽 위의 작은 표지를 누르면 4×4 패드로 전환합니다. 다시 누르면 턴테이블로 돌아옵니다. 뱅크 A·B는 리믹스와 공유합니다. 편집을 켜고 패드를 눌러 소리를 바꾸세요. 반복 간격을 선택하고 패드를 누르고 있으면 덱 템포로 연타합니다. 왼쪽은 1~8과 Q·W·E·R·T·Y·U·I, 오른쪽은 같은 키에 Shift를 함께 누릅니다. MIDI Learn으로 각 버튼을 연결할 수 있습니다.</p>
  <h3>01　두 곡 연결하기</h3><p>A의 ▶를 누르고, 믹서 아래 크로스페이더를 왼쪽으로 옮깁니다. B의 SYNC를 누른 뒤 B를 재생하고 크로스페이더를 오른쪽으로 천천히 옮겨 보세요. A/C는 왼쪽, B/D는 오른쪽 출력에 연결됩니다.</p>
@@ -1233,8 +1258,8 @@ $('#help').onclick=()=>modal('빠른 시작',`
  <p>일시정지 중 CUE로 지점을 잡고 그 자리에서 누르고 있으면 잠깐 재생합니다. 재생 중 누르면 지점으로 돌아갑니다. 빈 핫큐를 누르면 저장, 색이 있는 패드는 이동입니다. LOOP의 숫자는 박 수입니다. ROLL은 누르는 동안만 반복합니다.</p>
  <h3>04　이펙터와 4채널 믹서</h3><p>곡 이름 옆 FX를 누르고 종류를 선택한 뒤 OFF를 눌러 켭니다. ＋ FX로 8개까지 추가하고 화살표로 두 개씩 확인합니다. 순서대로 연결되며 3번부터 ×로 삭제합니다. JOG로 돌아와도 효과는 유지됩니다. PAD FX는 누르는 동안에만 적용합니다. 4CH 믹서에서는 네 채널의 TRIM, EQ, 팬, 컴프레서를 조절합니다. KILL은 대역 차단, THRU는 크로스페이더 우회입니다. 각 슬라이더의 항목 이름을 누르면 기본값으로 돌아갑니다.</p>
  <h3>05　모니터와 녹음</h3><p>헤드폰 CUE를 쓰려면 설정에서 분리 출력을 먼저 지정하세요. 녹음을 다시 누르면 WAV 파일을 저장할 수 있습니다.</p>
- <h3>06　리믹스</h3><p>상단 리믹스를 열면 16개 패드와 2개 뱅크, 드럼 머신, AI 음원 분리를 사용할 수 있습니다. 상단의 덱 버튼으로 덱에 돌아가도 연주가 유지됩니다. 샘플러 화면에서 숫자 1~8은 패드 1~8, Shift와 함께 누르면 9~16입니다. 스페이스바는 드럼 재생과 정지입니다.</p>
- <p>음원 파일 한 개를 패드에 놓거나 오른쪽 편집기에 놓아 선택 패드에 넣으세요. 파일 버튼과 덱 루프도 쓸 수 있습니다. 패드를 누르면 흰색 재생선이 이동합니다. 파형을 눌러 그 지점부터 듣거나 IN·OUT 손잡이를 끌어 재생할 부분을 정하세요. 시작 지정과 끝 지정은 현재 재생선을 사용합니다. 반복 모드에서는 같은 패드를 다시 누르면 멈춥니다. 뱅크 저장으로 이 기기에 보관하세요.</p>
+ <h3>06　리믹스</h3><p>샘플러에서 할당 편집을 켜고 패드를 선택하세요. 오른쪽에서 음원, HOT CUE, ROLL, JUMP, PAD FX, 덱 제어를 지정합니다. 덱 A~D를 고정하거나 상단 덱을 따라가게 할 수 있습니다. 편집 완료 후 연주하세요. 빠른 배치로 두 덱을 한 뱅크에서 제어할 수 있습니다. 패드 확대는 16개 패드를 크게 보여 줍니다.</p><p>누르는 동안 ROLL 또는 PAD FX가 작동합니다. 덱 음향은 해당 덱의 채널에서 들립니다. 루프에 녹음할 때는 해당 덱 또는 MASTER를 입력으로 고르세요. 패드에서 음원을 다시 선택하면 원래 샘플과 편집 값이 돌아옵니다.</p><p>상단 리믹스를 열면 16개 패드와 2개 뱅크, 드럼 머신, AI 음원 분리를 사용할 수 있습니다. 상단의 덱 버튼으로 덱에 돌아가도 연주가 유지됩니다. 샘플러 화면에서 숫자 1~8은 패드 1~8, Shift와 함께 누르면 9~16입니다. 스페이스바는 드럼 재생과 정지입니다.</p>
+ <p>음원 파일 한 개를 패드에 놓거나 오른쪽 편집기에 놓아 선택 패드에 넣으세요. 파일 버튼과 덱 루프도 쓸 수 있습니다. 패드를 누르면 흰색 재생선이 이동합니다. 파형을 눌러 그 지점부터 듣거나 IN·OUT 손잡이를 끌어 재생할 부분을 정하세요. 시작 지정과 끝 지정은 현재 재생선을 사용합니다. ‘누르는 동안 반복’은 손을 뗄 때까지 IN과 OUT 사이를 반복합니다. ‘반복’은 같은 패드를 다시 누르면 멈춥니다. 뱅크 저장으로 이 기기에 보관하세요.</p>
  <p>드럼 머신은 뱅크의 1~8번 패드를 사용합니다. 하단 림 음색에서 7번 패드에 쓸 림샷이나 사이드스틱을 선택하고 미리 들을 수 있습니다. 칸을 누르거나 가로로 그리세요. 패턴 변경은 다음 마디에 반영됩니다. 분리 믹스와 같은 덱을 동기화 대상으로 고르면 재생 전 드럼 교체를 선택할 수 있습니다.</p>
  <p>AI 음원 분리 화면에서 합성 보컬 데모의 현재 위치 4초를 분리하고 구간 재생을 누르세요. M은 음소거, S는 솔로입니다. 보컬만과 반주만을 비교해 보세요. 분석은 기기에서 진행되며 긴 곡은 시간과 메모리가 많이 필요합니다.</p>
  <h3>07　라이브 루프</h3><p>상단 라이브 루프에서 열 제목을 누르면 장면 전체가, 각 셀을 누르면 해당 트랙만 시작합니다. 연주 중인 셀을 다시 누르면 정지하고 예약 중인 셀을 다시 누르면 예약이 취소됩니다. 첫 연주는 바로 시작합니다. 이후 기본 전환은 다음 마디 첫 박입니다. 왼쪽 위 ▶는 맨 왼쪽의 비어 있지 않은 장면 전체를 시작하고 ■는 모든 루프를 정지합니다. 1~8은 장면 실행, 스페이스바는 ▶ / ■ 전환입니다.</p>
@@ -1249,7 +1274,7 @@ $('#help').onclick=()=>modal('빠른 시작',`
  <h3>10　추가 창</h3><p>아래의 추가 창을 눌러 필요한 화면을 분리합니다. 브라우저 팝업을 허용하고 기본 창은 열어 두세요. 창 합치기로 돌아올 수 있습니다.</p>
  <h3>11　피아노 롤</h3><p>멀티트랙에서 MIDI 리전을 누르고 MIDI 편집을 여세요. 오디오로 고정하면 음표 대신 파형을 편집합니다. 고정 해제로 음표를 복원할 수 있습니다. 오디오 리전을 선택한 상태에서 ＋ 피아노 롤을 누르면 새 MIDI 트랙을 만듭니다. 연필로 그린 음표를 끌어 옮기거나 오른쪽 가장자리로 길이를 바꿉니다. 연주 녹음은 ●, 세기는 아래 VEL을 씁니다. MIDI 파일 메뉴에서 .mid 입출력과 단선율·드럼 분석을 할 수 있습니다. 트랙에 적용한 뒤 프로젝트를 저장하면 음표도 보존됩니다.</p>
  <h3>12　악보 편집과 인식</h3><p>멀티트랙에서 악보를 누르거나 피아노 롤에서 악보 탭을 엽니다. 두 화면에서 같은 음표를 편집합니다. 악보 설정에서 음자리표, 박자, 조표와 표시 단위를 정하세요. 음표 선택 후 원하는 음가를 고르고 적용하거나, 입력을 켜고 오선에 음표를 놓습니다. 퀀타이즈(Q)는 실제 음표를 격자에 맞추고, 옆의 % 버튼은 강도와 적용 범위를 설정합니다. 악보 표시 단위는 소리를 바꾸지 않습니다.</p><p>악보 인식에서 인쇄된 악보 사진이나 PDF 한 쪽을 고릅니다. 오선과 음표를 검토한 다음 가져오세요. 내보내기에서는 MusicXML과 PDF를 만들 수 있습니다. 멀티트랙에 적용하고 프로젝트를 저장하면 악보 설정과 원본 음표도 보존됩니다.</p>
- <h3>키보드</h3><p>덱에서 <kbd>Tab</kbd>으로 왼쪽과 오른쪽을 전환하고 <kbd>Space</kbd>로 선택한 덱을 재생하거나 일시정지합니다. 템포는 하단 50%, 중앙 100%, 상단 200%입니다. 속도 숫자를 누르면 원속으로 돌아옵니다.</p><p><kbd>A</kbd> / <kbd>L</kbd> 재생　 <kbd>S</kbd> / <kbd>K</kbd> 큐　 <kbd>D</kbd> / <kbd>J</kbd> 동기화　 <kbd>F</kbd> / <kbd>H</kbd> 루프<br><kbd>1–8</kbd> 왼쪽 패드　 <kbd>Shift</kbd> + <kbd>1–8</kbd> 오른쪽 패드<br><kbd>←</kbd> <kbd>→</kbd> 크로스페이더　 <kbd>0</kbd> 중앙 복귀</p>`);
+ <h3>키보드</h3><p>덱에서 <kbd>Tab</kbd>으로 왼쪽과 오른쪽을 전환하고 <kbd>Space</kbd>로 선택한 덱을 재생하거나 일시정지합니다. 템포는 하단 10%, 중앙 100%, 상단 400%입니다. 속도 숫자를 누르면 직접 입력하고 두 번 누르면 원속으로 돌아옵니다.</p><p><kbd>A</kbd> / <kbd>L</kbd> 재생　 <kbd>S</kbd> / <kbd>K</kbd> 큐　 <kbd>D</kbd> / <kbd>J</kbd> 동기화　 <kbd>F</kbd> / <kbd>H</kbd> 루프<br><kbd>1–8</kbd> 왼쪽 패드　 <kbd>Shift</kbd> + <kbd>1–8</kbd> 오른쪽 패드<br><kbd>←</kbd> <kbd>→</kbd> 크로스페이더　 <kbd>0</kbd> 중앙 복귀</p>`);
 $('#expand').hidden=!document.documentElement.requestFullscreen;
 if($('#expand').hidden)$('#expand').style.display='none';
 $('#expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('이 환경에서는 전체 화면을 사용할 수 없습니다.')}};
@@ -1260,6 +1285,7 @@ function studioKeys(e,scope){
     !e.target.closest('input:not([type=range]),select,textarea,[contenteditable]')&&deckTransportKey(e))return;
  if(!learn&&!dialog.open&&scope==='Arrange'&&(Piano.open?Piano.keyboard(e):Arrange.keyboard(e)))return;
  if(learn||dialog.open||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,select,textarea,[contenteditable]'))return;
+ if(scope==='Station'){Station.keyboard(e);return}
  if((scope==='Live'&&Live.keyboard(e))||(scope==='Remix'&&Remix.keyboard(e)))return;
  if(scope==='Deck'&&PerformancePads.keyboard(e))return;
  const c=e.code;if(e.target.closest('[role=slider]')&&c.startsWith('Arrow'))return;

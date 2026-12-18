@@ -421,16 +421,16 @@ function editCell(id){
 
 // A portable set contains a length-prefixed JSON directory followed by little-endian PCM.
 // Preset data is referenced by ID. Only user sounds need to travel with the file.
-function portable(){
+function portable(setData=set){
  let body=[],offset=0;
- const cells=set.cells.map(c=>{
+ const cells=setData.cells.map(c=>{
    if(!c)return null;
    const {pcm,...meta}=c;
    if(c.stock!=null)delete meta.notes;
    else if(pcm){meta.offset=offset;meta.samples=pcm.length;offset+=pcm.byteLength;body.push(pcm)}
    return meta
  });
- const json=new TextEncoder().encode(JSON.stringify({...set,cells,fx:rack.fx,format:'DJL1'}));
+ const json=new TextEncoder().encode(JSON.stringify({...setData,cells,fx:rack.fx,format:'DJL1'}));
  if(offset>128*1024*1024||json.length>4*1024*1024)throw Error('세트의 사용자 음원을 128 MiB 이내로 줄여주세요.');
  const head=new DataView(new ArrayBuffer(8));head.setUint32(0,0x444a4c31);head.setUint32(4,json.length,true);
  return new Blob([head,json,...body],{type:'application/octet-stream'})
@@ -578,5 +578,13 @@ function midi(k){
    if(k[0]==='x')command(2,n)
  }).catch(error)
 }
-return {get open(){return opened},get running(){return !!state[0]},enter:open,session:()=>set||kit.demo(Remix.synth),close,stop,receive:s=>{if(s)state=s},frame,keyboard,mapName,midi,midiLevel,rack,changed:()=>dirty=true}
+function baseSet(){if(!defaults)defaults=kit.demo(Remix.synth);return defaults}
+return {saved:()=>({file:portable(set||baseSet()),follow,slot}),get busy(){return opening},markSaved(){dirty=false},
+  async parseProject(file){baseSet();return parseFile(file)},
+  async restoreProject(s){
+    baseSet();clipboard=null;slot=s?.slot||0;
+    ready=restore(s?.data.x||kit.blank(),s?.data.fx||freshFX());await ready;
+    follow=s?.follow??-1;controls();if(opened)draw();else{root.replaceChildren();buttons=[];columns=[];lanes=[]}
+  },
+  get open(){return opened},get running(){return !!state[0]},enter:open,session:()=>set||kit.demo(Remix.synth),close,stop,receive:s=>{if(s)state=s},frame,keyboard,mapName,midi,midiLevel,rack,changed:()=>dirty=true}
 })();

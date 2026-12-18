@@ -23,7 +23,7 @@ extern "C" unsigned heap(){return (unsigned long)&__heap_base;}
 namespace {
 constexpr int N=4, BLOCK=2048;
 double hz=48000;
-float out[12][BLOCK], meter[6];
+float out[34][BLOCK], meter[6];
 float cross=.5f,crossTarget=.5f,volume=.75f,volTarget=.75f,phones=.5f,mix=0;
 bool mute=false;
 float bLo,bHi;
@@ -74,7 +74,7 @@ struct Deck {
     }
     void align(Deck& src){
         if(!audio||!src.audio)return;
-        rate=clip(src.beats*src.rate/beats,.5,2);
+        rate=clip(src.beats*src.rate/beats,.1,4);
         speed=rate;
         if(!src.play)return;
         double step=size(),dist=(src.pos-src.offset)/src.size()-(pos-offset)/step;
@@ -156,7 +156,7 @@ void eventDJ(int i,int action,double a,double b){
             d.restart();if(d.play&&d.master>=0)d.align(decks[d.master]);
             break;
         case 1:d.jump(a*d.sr);break;
-        case 2:d.rate=clip(a,.5,2);d.master=-1;break;
+        case 2:d.rate=clip(a,.1,4);d.master=-1;break;
         case 3:
             if(d.play){d.play=d.preview=false;d.jump(d.cuePos);}
             else if(__builtin_fabs(d.pos-d.cuePos)>.0005*d.sr){d.cuePos=d.bound(d.snap(d.pos));d.jump(d.cuePos);}
@@ -206,6 +206,11 @@ void eventDJ(int i,int action,double a,double b){
         case 39:d.assign=(int)clip(a,-1,1);break;
         case 40:d.pan.target=clip(a,-1,1);break;
         case 41:d.comp.target=clip(a,0,1);break;
+        case 43: // Restore raw loop bounds without moving or snapping the saved position.
+            if(a>=0&&b>a&&b*d.sr<=d.length+.01){d.initial=a*d.sr;d.finish=min2(b*d.sr,d.length);d.loop=true;}
+            break;
+        case 44:d.point=d.bound(a*d.sr);break;
+        case 45:if(a>=0&&a<N&&(int)a!=i&&decks[(int)a].audio)d.master=(int)a;break;
         case 48: // Region audition uses the audio clock, even in a background tab.
             d.loop=d.rolling=d.preview=false;d.reverse=1;d.jump(a*d.sr);
             d.auditionStart=d.pos;d.auditionEnd=clip(b*d.sr,d.pos+1,d.length);d.play=true;
@@ -230,7 +235,7 @@ double readDJ(int i,int param){
     }
     return 0;
 }
-void render(int frames){
+void renderSources(int frames,int taps){
     bool solo=false;
     for(auto &d:decks)if(d.audio&&d.solo)solo=true;
     if(desk.active){
@@ -246,6 +251,10 @@ void render(int frames){
         else if(bus.curve==2){gl=min2(1,gl*20);gr=min2(1,gr*20);}
         // Buses 4-5 carry the timeline submix, before master processing and recording.
         float stereo[2]={out[4][j],out[5][j]},cue[2]={0,0};
+        if(taps){
+            for(int i=12;i<26;i++)out[i][j]=0;
+            for(int c=0;c<2;c++){out[26+c][j]=out[4+c][j];out[28+c][j]=out[8+c][j];}
+        }
         if(desk.active){desk.setupFrame(j);stereo[0]=stereo[1]=0;}
         else{stereo[0]+=out[8][j];stereo[1]+=out[9][j];}
         for(int k=4;k<10;k++)out[k][j]=0;
@@ -261,10 +270,21 @@ void render(int frames){
         if(desk.active){
             if(!(heldBuses&16))stage.render(desk.x[6]);
             box.process(desk.x[4],tempo,running,desk.x[5],&desk.kick);
+            if(taps)for(int c=0;c<2;c++){
+                out[20+c][j]=desk.x[6][c];out[22+c][j]=desk.x[4][c];out[24+c][j]=desk.x[5][c];
+            }
+        }else if(taps){
+            float live[2]={},pads[2]={},drums[2]={};
+            if(!(heldBuses&16))stage.render(live);
+            box.process(pads,tempo,running,drums);
+            for(int c=0;c<2;c++){
+                out[20+c][j]=live[c];out[22+c][j]=pads[c];out[24+c][j]=drums[c];
+                stereo[c]+=live[c]+pads[c]+drums[c];
+            }
         }else{if(!(heldBuses&16))stage.render(stereo);box.process(stereo,tempo,running);}
         for(int i=0;i<N;i++){
             Deck& d=decks[i]; if(!d.audio||(heldBuses&(1<<i)))continue;
-            if(d.master>=0){Deck& m=decks[d.master];d.rate=clip(m.beats*m.rate/d.beats,.5,2);}
+            if(d.master>=0){Deck& m=decks[d.master];d.rate=clip(m.beats*m.rate/d.beats,.1,4);}
             d.speed+=(d.rate-d.speed)*.007;
             double inc=d.speed*d.bend.tick()*d.sr/hz*d.reverse;
             d.advanceParts(box.mode==1&&box.replace==i);
@@ -297,6 +317,7 @@ void render(int frames){
             for(int c=0;c<2;c++){
                 float y=x[c]*(1.f-max2(0,c==0?pan:-pan));
                 if(absf(y)>peak)peak=absf(y);
+                if(taps)out[12+2*i+c][j]=y; // Post insert, pre fader.
                 if(desk.active){desk.x[i][c]=y;desk.post[i]=lvl;desk.strips[i].cue=d.pfl;}
                 else{stereo[c]+=y*lvl;if(d.pfl)cue[c]+=y;}
             }
@@ -311,15 +332,34 @@ void render(int frames){
             }
         }
         if(desk.active)desk.sum(stereo,cue);
-        bus.process(stereo,volume);
+        out[30][j]=volume;
+        out[33][j]=(taps&&desk.active&&desk.monitor==0)?desk.boothGain.value:-1;
+        if(out[33][j]>=0)for(int c=0;c<2;c++)out[31+c][j]=desk.boothOffset[c];
+        for(int c=0;c<2;c++){
+            out[c][j]=stereo[c];out[2+c][j]=cue[c];
+            out[10+c][j]=desk.active?desk.booth[c]:0;
+        }
+    }
+}
+// The station records from sources first. Its return enters the common
+// master processing and master WAV only once, without a feedback path.
+void finishMix(int frames){
+    for(int j=0;j<frames;j++){
+        float stereo[2]={out[0][j],out[1][j]},cue[2]={out[2][j],out[3][j]};
+        // The main booth option hears the looper before master volume.
+        if(out[33][j]>=0)for(int c=0;c<2;c++){
+            out[10+c][j]=safe((stereo[c]+out[31+c][j])*out[33][j]);
+            desk.boothPeak=max2(desk.boothPeak,absf(out[10+c][j]));
+        }
+        bus.process(stereo,out[30][j]);
         for(int c=0;c<2;c++){
             float v=stereo[c];
             out[c][j]=v;
             out[c+2][j]=safe((cue[c]*(1-mix)+stereo[c]*mix)*phones);
-            out[10+c][j]=desk.active?desk.booth[c]:0;
             if(desk.active)desk.cuePeak=max2(desk.cuePeak*.99993f,absf(out[c+2][j]));
             meter[c]=max2(meter[c]*.99986f,absf(v));
         }
     }
 }
+void render(int frames){renderSources(frames,0);finishMix(frames);}
 }

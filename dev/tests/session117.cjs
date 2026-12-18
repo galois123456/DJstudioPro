@@ -43,7 +43,7 @@ function transport(){
  const play=n=>{let max=0;while(n--){e.process(io);for(const z of io[0])max=Math.max(max,Math.abs(z))}return max};
  const send=(c,a=0,b=0)=>e.message({kind:'perf',id:5,c,a,b});
  e.message({kind:'track',params:[],id:0,pcm:dry,sr,bpm:120,offset:0});
- for(const [x,want] of [[0,.5],[.25,.75],[.5,1],[.75,1.5],[1,2]]){
+ for(const [x,want] of [[0,.1],[.25,.8],[.5,1],[.75,1.2],[1,4]]){
     const r=deckRate(x);near(r,want);near(ratePosition(r),x);assert.equal(rateLabel(r),String(100*want)+'%');
     e.message({kind:'ctrl',id:0,c:2,a:r});near(e.e.readDJ(0,2),want)
  }

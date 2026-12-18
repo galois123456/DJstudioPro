@@ -16,12 +16,12 @@ void performance(int i,int action,double a,double b){
  switch(action){
   case 0:
    box.period[i]=0;if(p.mode==2&&v.live&&!v.releasing){v.releasing=true;break;}
-   box.trigger(i,i,clip(a,0,1));break;
-  case 1:if(p.mode==1)v.releasing=true;break;
+   box.trigger(i,i,clip(a,0,1));v.gateHeld=p.mode==1;break;
+  case 1:v.gateHeld=false;if(p.mode==1)v.releasing=true;break;
   case 2:box.period[i]=0;v.releasing=true;break;
   case 3:p.gain=clip(a,0,1.5);p.pan=clip(b,-1,1);break;
   case 4:p.rate=clip(a,.25,4);p.beats=clip(b,0,64);break;
-  case 5:p.mode=(int)clip(a,0,2);p.choke=(int)clip(b,0,4);break;
+  case 5:if(p.mode!=(int)a&&v.live)v.releasing=true;p.mode=(int)clip(a,0,2);p.choke=(int)clip(b,0,4);break;
   case 6:p.from=(int)clip(a,0,p.n-1);p.to=(int)clip(b,p.from+1,p.n);break;
   case 7:for(int j=0;j<NP;j++){box.period[j]=0;box.voices[j].releasing=true;}break;
   case 8:box.sampleLevel=clip(a,0,1);box.drumLevel=clip(b,0,1);break;
@@ -61,12 +61,20 @@ void performance(int i,int action,double a,double b){
   case 26:{ // Preview or seek inside a pad using an absolute source-frame position.
    if(!p.audio||p.to<=p.from)break;
    box.period[i]=0;
-   box.trigger(i,i,clip(b,0,1));v.pos=clip(a,p.from,p.to-1);break;
+   bool held=v.gateHeld&&v.live&&!v.releasing;
+   box.trigger(i,i,clip(b,0,1));v.gateHeld=held;v.pos=clip(a,p.from,p.to-1);break;
   }
   case 23:if(i<4)decks[i].partDelay[(int)clip(a,0,3)].target=clip(b,0,1);break;
  }
 }
 int getPerf(int k){
+ if(k==45||k==46){
+    const double tempo=box.follow<0?box.bpm:decks[box.follow].beats*decks[box.follow].rate;
+    if(tempo<=0||box.mode!=1||(heldBuses&32))return -1;
+    if(box.follow>=0&&(!decks[box.follow].play||(heldBuses&(1<<box.follow))))return -1;
+    if(k==45)return int(tempo*100+.5);
+    return int(box.phase*15.*hz/tempo+.5);
+ }
  // Also include rolls between hits, one-shot drum previews and platter inertia.
  if(k==43){
     int bits=(stage.run?16:0)|(box.mode?32:0);

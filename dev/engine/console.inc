@@ -79,7 +79,7 @@ struct Console {
     int key,monitor,delayIndex,delayWritten,roomIndex,roomWritten;
     unsigned random;
     float threshold,attack,release,attackMS,releaseMS,hpf,tempo,division,detector,reduction,delayLength;
-    float x[CHANNELS][2],post[CHANNELS],kick,booth[2],returns[2],damp[4],echoFilter[2],boothPeak,cuePeak;
+    float x[CHANNELS][2],post[CHANNELS],kick,booth[2],boothOffset[2],returns[2],damp[4],echoFilter[2],boothPeak,cuePeak;
     Smooth ret[2],feedback,decay,boothGain;
     Channel strips[CHANNELS];
     void init(){
@@ -169,6 +169,7 @@ struct Console {
         float amp=boothGain.tick();
         for(int c=0;c<2;c++){
            float v=monitor==1?cue[c]:monitor==2?x[7][c]:monitor==3?x[6][c]:p[c]-(boothMic?0:voice[c]);
+           boothOffset[c]=v-p[c];
            booth[c]=safe(v*amp);
            boothPeak=max2(boothPeak*.99993f,absf(booth[c]));
         }

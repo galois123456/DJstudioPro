@@ -272,7 +272,7 @@ const Desk=(()=>{
     <input id="dsMasterVol" type="range" data-map="g.master" min="0" max="1.25" step=".005" aria-label="통합 마스터 음량">
     <nav>${['마스터','리턴','사이드체인','마이크','모니터','장면'].map((s,i)=>`<button data-panel="${i}">${s}</button>`).join('')}</nav><div class="dsPage"></div></aside>
     <div class="dsCross"><b>L</b><input data-map="g.cross" aria-label="통합 크로스페이더" min="0" max="1" step=".002" type="range"><b>R</b><button>중앙</button></div>`;
-   q('#dsPrefs').onclick=openPrefs;q('#dsMasterVol').oninput=e=>setVolume(+e.target.value);
+   q('#dsPrefs').onclick=()=>openPrefs('audio');q('#dsMasterVol').oninput=e=>setVolume(+e.target.value);
    q('.dsCross input').oninput=e=>setCross(+e.target.value);q('.dsCross button').onclick=()=>setCross(.5);
    qa('[data-page]').forEach((b,i)=>{marked(b,page===i);b.onclick=()=>{page=i;qa('[data-page]').forEach((n,j)=>marked(n,j===i));buildStrips()}});
    qa('[data-panel]').forEach((b,i)=>b.onclick=()=>showPanel(i));
@@ -311,5 +311,14 @@ const Desk=(()=>{
    touched.add(key);set(i,j,x)
  }
  function mapName(k){const [i,j]=k.slice(1).split('_').map(Number);return names[i]+' · '+caption[j]}
- return {build,frame,enable,reset,micBadge,init:send,routed,disconnect,midi,mapName,receive:l=>{if(l)levels=l},get expert(){return expert},get mic(){return !!device}}
+ function saved(){return {expert,slots:SongTools.copy(slots),slot,scene:capture('Project'),panel,page}}
+ function restoreProject(s){
+   disconnect();expert=!!s?.expert;slots=s?.slots||Array(8).fill(null);slot=s?.slot||0;
+   panel=s?.panel||0;page=s?.page||0;
+   config=s?.scene.config||fresh();config.strips[9][7]=1;config.strips[9][8]=0;
+   if(!route)config.strips.forEach(c=>c[9]=0);
+   if(!s){bus=busDefaults();setCross(.5);setVolume(.75)}
+   restore(s?.scene||capture('New'));if(fullMixer)renderMixer();build()
+ }
+ return {saved,restoreProject,get busy(){return acquiring},build,frame,enable,reset,micBadge,init:send,routed,disconnect,midi,mapName,receive:l=>{if(l)levels=l},get expert(){return expert},get mic(){return !!device}}
 })();

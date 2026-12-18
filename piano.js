@@ -555,6 +555,22 @@ const Piano=(()=>{
    return true
  }
  window.addEventListener('blur',releaseKeys);
- return {get open(){return opened},get dirty(){return dirty||arm},enter,frame,resize,hidden,keyboard,keyUp,receive,midi,stop,releaseAll,releaseKeys}
+ function saved(){
+   if(!opened)return null;
+   const {clip,source,...fields}=ctx;
+   return {fields,id:clip?.id||'',score:clone(p),sheet:sheet.visible,dirty,full,step,click,loop,qPart,qAmount}
+ }
+ function closeProject(){
+   hasDemo=true;releaseAll();clipboard=[];
+   if(!opened)return;
+   if(full)setFull(false);stop();opened=dirty=listen=false;root.classList.remove('pianoOpen')
+ }
+ function restoreProject(x){
+   if(!x)return;
+   step=x.step;click=!!x.click;loop=!!x.loop;qPart=x.qPart;qAmount=x.qAmount;
+   enter({...x.fields,...Arrange.findClip(x.id)},false,x.sheet);
+   reset(x.score,!!x.dirty);if(x.full)setFull(true)
+ }
+ return {saved,closeProject,restoreProject,get busy(){return !!(arm||job)},get open(){return opened},get dirty(){return dirty||arm},enter,frame,resize,hidden,keyboard,keyUp,receive,midi,stop,releaseAll,releaseKeys}
 })();
 
