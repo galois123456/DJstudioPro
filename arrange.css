@@ -1,0 +1,215 @@
+/* One persistent mode strip for all five workspaces. */
+#console .top{min-width:0;gap:clamp(3px,.7vw,15px);padding:0}
+#modes{display:flex;align-items:center;justify-content:center;background:#15181e;border:1px solid #333844;padding:3px;gap:3px;border-radius:10px}
+#modes .utility{position:relative;gap:6px;min-height:36px;height:clamp(36px,4.55vh,48px);padding-inline:clamp(9px,.83vw,18px);color:#b8c3d1;background:transparent;border:1px solid transparent;font-weight:700}
+#modes .utility:hover{background:#252c37;color:white}
+#modes .utility.on{background:linear-gradient(#214944,#14312e);border:1px solid #47edce;color:#72ffe3;box-shadow:0 0 10px #47edce1a,inset 0 -2px 0 #47edce66}
+#modes .utility.on svg{filter:drop-shadow(0 0 4px #55ffdf80)}
+#modes i{position:absolute;right:3px;top:3px;width:5px;height:5px;border-radius:50%;background:var(--mint)}
+#modes .utility:not(.working) i[hidden]{display:none}
+#rimTone{color:#b8e8bd;min-width:125px}
+#arrange{display:none}
+#console.arranging{grid-template-rows:clamp(55px,7.3vh,75px) minmax(0,1fr) clamp(36px,5vh,52px);min-height:570px;max-width:1920px}
+#console.arranging :is(.scope,#panels,#switcher){display:none}
+#console.arranging #arrange{display:grid;min-width:0;min-height:0;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;--rh:clamp(64px,10vh,116px);--hd:clamp(189px,17.3vw,305px);--ruler:38px;--accent:#4ae7ce}
+#arrange button,#arrange input,#arrange select{font-size:clamp(13px,1vw,17px)}
+.songTransport,.songKeys,.songBar,.toolGroup,.songClock,.snapLabel,#songOut,#songEdit,.inputLine{display:flex;align-items:center;gap:clamp(4px,.56vw,12px);min-width:0}
+.songBar,.songTransport,#songEdit{overflow-x:auto;scrollbar-width:thin}
+.songTransport{background:linear-gradient(#242a34,#1a1e26);border:1px solid #353b48;border-radius:10px;padding:9px 12px;gap:clamp(8px,1vw,26px)}
+#arrange .push{flex:1;min-width:0}
+.songTransport button,.songBar button,#songEdit button,.snapLabel select{background:linear-gradient(#303643,#242a34);border:1px solid #454c5a;box-shadow:inset 0 1px 1px #ffffff09,0 2px 3px #0002;border-radius:6px;padding:0 11px;gap:6px;height:clamp(35px,4.6vh,46px);flex:none;color:#e3ebf6}
+.songTransport button:hover,.songBar button:hover,#songEdit button:hover{border-color:#b4c1d1}
+#arrange button.on,#arrange #clipProps{border-color:#50dbbf;color:#6df4dd;background:#153932}
+#arrange .songKeys,#arrange .toolGroup{flex:none;gap:4px}
+#arrange .songKeys button{height:clamp(40px,5.2vh,52px);padding:0 clamp(9px,.91vw,18px)}
+#arrange .songKeys svg{width:19px;height:19px}
+#arrange .songKeys button:is(#songPlay,#songStop,#songStart) svg{fill:currentColor;stroke-width:1.5}
+#arrange #songPlay{background:linear-gradient(#63ecd1,#3cceb5);border-color:#6dffdd;color:#0b3029;min-width:54px}
+#arrange #songPlay.on{box-shadow:0 0 12px #3bffd02a}
+#arrange #songMic{color:#ff9c9e}
+#arrange #songMic.rec{background:#c4344b;color:white}
+#arrange #songWav{background:linear-gradient(#3a4a69,#303c57);border-color:#56749c;color:#d4ecff;padding-inline:15px}
+#songMenu{flex:0 1 19%;min-width:128px;background:transparent;border:0;box-shadow:none;padding:0 3px;gap:10px;color:#e9eef4}
+#songMenu .ico:first-child{width:23px;height:23px;color:#67ebd4}
+#songMenu .ico:last-child{margin-left:auto;width:16px;color:#8c99aa}
+#songMenu span{display:grid;text-align:left;min-width:0;gap:2px}
+#songMenu small,#songCorner{font:bold 11px var(--num);letter-spacing:1.4px;color:#95a5b7}
+#songMenu b{font-size:clamp(14px,1.21vw,19px);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.songClock{border:1px solid #384453;border-radius:7px;background:#0b1017;gap:0;padding:4px 0;flex:none}
+.songClock button{display:flex;flex-direction:column;gap:0;background:transparent;border:0;box-shadow:none;font-family:var(--num);min-width:75px;height:clamp(36px,4.7vh,48px);color:#ebf7ff}
+.songClock b{font-size:clamp(15px,1.32vw,21px);font-weight:500}
+.songClock small{font-size:12px;color:#859caf}
+#songPos{min-width:110px;border-right:1px solid #37404c;border-radius:0;color:var(--mint)}
+#songOut{width:clamp(85px,10vw,175px);color:#a1afc2}
+#songOut input{width:100%}
+.songBar{gap:10px}
+.songBar button,.snapLabel select{padding-inline:10px}
+#arrange #newTrack{color:#76e9d7}
+#arrange #deleteClip{color:#ffa2ab}
+#arrange #drawAuto.on{color:#ffdc83;background:#423321;border-color:#dba958}
+.snapLabel{color:#acb9c8;font-size:12px;flex:none}
+.snapLabel select{background:#1e242e;cursor:pointer}
+#songBoard{min-height:0;min-width:0;overflow:auto;position:relative;background:#10141a;border:1px solid #363c49;border-radius:10px;scrollbar-width:thin;scrollbar-color:#495563 #151a20;overscroll-behavior:contain;isolation:isolate;outline:none}
+#songCanvas{display:grid;width:calc(var(--hd) + var(--span));grid-template-columns:var(--hd) var(--span);grid-template-rows:var(--ruler) auto;position:relative;min-height:100%;align-content:start;background:linear-gradient(90deg,#1c212b var(--hd),transparent var(--hd))}
+#songCorner,#barRuler{position:sticky;top:0;background:#222832;border-bottom:1px solid #363e4a;z-index:6}
+#songCorner{left:0;z-index:9;display:flex;align-items:center;justify-content:space-between;padding:0 13px;border-right:1px solid #3c4551;color:#afbece}
+#songCorner span{letter-spacing:0}
+#barRuler,.songLane{background-image:linear-gradient(90deg,#aabfd926 1px,transparent 1px),linear-gradient(90deg,#aabfd912 1px,transparent 1px);background-size:var(--bar) 100%,var(--step) 100%;background-repeat:repeat}
+#barRuler{color:#beccd8;cursor:crosshair;touch-action:none;font:13px var(--num);overflow:hidden}
+#barRuler span{position:absolute;bottom:6px;margin-left:7px;pointer-events:none}
+#cycleBand{position:absolute;top:0;height:6px;background:#ffca69;border-radius:2px;box-shadow:0 2px 9px #ffba4740}
+#songHeads{position:sticky;left:0;z-index:5;background:#1c212b;border-right:1px solid #42505c}
+#songLanes{position:relative;z-index:1;min-width:0}
+.songHead,.songLane{height:var(--rh);border-bottom:1px solid #333947;position:relative}
+.songHead{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) repeat(2,minmax(30px,16%));grid-template-rows:58% 42%;column-gap:4px;border-left:4px solid var(--tc);padding:4px 10px 4px 8px;--accent:var(--tc)}
+.songHead.selected{background:#303845}
+.songHead button{color:#bdc9db;padding:0;height:100%;max-height:36px;min-width:0;background:#2b323e;border:1px solid #434c5a;border-radius:5px}
+.songHead .nameTrack{justify-content:flex-start;gap:7px;background:transparent;border:0;text-align:left;max-height:none}
+.nameTrack b{color:var(--tc);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:clamp(13px,1.1vw,17px)}
+.nameTrack small{font:11px var(--num);color:#92a1b2}
+#arrange .trackM.on{background:#632735;color:#ffa9be;border-color:#c55a74}
+#arrange .trackS.on{background:#5c431b;color:#ffe597;border-color:#b8984e}
+.trackGain{grid-column:1/-1;height:100%;display:flex;align-items:center;position:relative;padding-bottom:2px}
+.trackGain input{width:100%;height:100%;accent-color:var(--tc)}
+.trackGain i{position:absolute;bottom:0;left:1px;right:1px;height:2px;background:var(--tc);pointer-events:none;transform-origin:left;transform:scaleX(0)}
+.songLane{background-color:#12171f}
+.songLane:nth-child(even){background-color:#171c24}
+.songLane.selected{background-color:#202735}
+#arrange .songClip{position:absolute;top:4px;bottom:4px;display:block;overflow:hidden;border-radius:6px;touch-action:none;padding:0;cursor:grab;text-align:left;color:var(--tc);background:#23343f;background:color-mix(in srgb,var(--tc) 20%,#10161d);border:1px solid color-mix(in srgb,var(--tc) 54%,#222d38);box-shadow:0 1px 4px #03061055;--tc2:color-mix(in srgb,var(--tc) 18%,transparent)}
+.songClip b{position:absolute;top:0;left:0;right:0;height:clamp(18px,2.46vh,25px);display:block;background:var(--tc2);font-weight:600;font-size:clamp(11px,.94vw,14px);line-height:clamp(17px,2.4vh,24px);padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songClip canvas{position:absolute;top:calc(clamp(18px,2.46vh,25px) + 2px);left:1%;width:98%;height:calc(100% - clamp(18px,2.46vh,25px) - 6px)}
+#arrange .songClip.picked{border:2px solid #e1fff8;box-shadow:0 0 0 1px #0f151d,0 0 9px #92e6ff20;cursor:grab;z-index:2}
+.songClip.picked b{background:var(--tc);color:#102329}
+#arrange .songClip[data-busy]{z-index:4;cursor:grabbing}
+#arrange .songClip.conflict{border-color:#ff4c63;filter:grayscale(.6)}
+.songClip i{display:none;position:absolute;width:min(17px,24%);height:70%;bottom:0;align-items:center;justify-content:center;cursor:ew-resize;background:#070e1844}
+.songClip.picked i{display:flex}
+.songClip i:after{content:"";height:45%;width:3px;border-radius:3px;background:#f4ffff}
+.songClip [data-edge=in]{left:0}.songClip [data-edge=out]{right:0}
+.songLane.quiet .songClip,.showAuto .songClip{opacity:.36}
+#songNeedle{position:absolute;top:0;bottom:0;width:2px;background:#ff786c;pointer-events:none;z-index:4;box-shadow:0 0 4px #ff4f5655}
+#songNeedle i{display:block;position:sticky;top:var(--ruler);margin-left:-6px;height:14px;width:14px;clip-path:polygon(0 0,100% 0,100% 45%,50% 100%,0 45%);background:#ff786c}
+.autoLayer{position:absolute;inset:0;touch-action:none;cursor:crosshair;z-index:3;overflow:hidden}
+.autoLayer svg{position:absolute;top:0;left:0;width:100%;height:100%}
+.autoLayer i{position:absolute;transform:translate(-50%,-50%);height:12px;width:12px;background:#ffce68;box-shadow:0 0 0 2px #6b4413;border-radius:50%;pointer-events:none}
+#songEdit{background:#191e26;border:1px solid #333b49;border-radius:8px;padding:6px 10px;min-height:46px;gap:12px;color:#aab8c8}
+#songEdit b{color:white;max-width:28%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#songEdit>span{white-space:nowrap;font-weight:500}
+#songEdit .micWarn{color:#ff9ba9}
+.clipDot{width:9px;height:9px;border-radius:50%}
+.songForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.songForm label,.inputLine label{display:grid;gap:4px;color:#c6d6e5;min-width:0;font-size:13px}
+.songForm input,.songForm select,.inputLine select{font-size:15px;max-width:100%;width:100%}
+#sourcePick{display:grid;gap:12px}
+.inputLine{align-items:flex-end;gap:12px}
+.inputLine label{flex:1}
+.inputLine button{width:132px}
+#songTitle{flex:1}
+#songFileStatus:empty,#songError:empty,#songImportStatus:empty{display:none}
+
+@media (max-width:1460px){
+ .top .levelPair{display:none}
+ .top .brand{gap:6px;font-size:21px}.top #master{width:72px}
+ .top .actions{gap:4px}.top .actions button.utility{padding-inline:10px}
+ #modes .utility{padding-inline:10px}
+}
+@media (max-width:1280px){
+ .brand small,#prefs span,.top .master input{display:none}
+ .top .actions button.utility{padding-inline:8px}
+ #modes .utility{padding-inline:8px;gap:5px}
+ .songTransport{padding:6px 9px;gap:8px}
+ #arrange .songKeys button{padding-inline:9px}
+ .songBar{gap:6px}.songBar button,.snapLabel select{padding-inline:8px}
+}
+@media (max-width:1130px){
+ .brand strong{font-size:18px}.top .master{display:none}
+ .top .brand svg{width:24px}
+ #modes .utility{font-size:13px;padding-inline:7px}
+ .actions #midi svg,#arrange #songMic span{display:none}
+ .songBar button{padding-inline:7px}
+ .songBar .toolGroup{gap:3px}
+ .songTransport{gap:10px}.songClock button{min-width:60px;padding-inline:9px}
+ #songMenu{flex-basis:22%}#songPos{min-width:92px}
+ #console.arranging #arrange{--hd:183px}
+}
+@media (max-width:995px){
+ #modes .utility svg,.actions #expand,.top .brand b{display:none}
+ .top .brand strong{font-size:16px}.top .brand{gap:3px}
+ .top .actions button.utility{padding-inline:5px}
+ #modes .utility{font-size:12px;gap:3px;padding-inline:8px}
+ .songBar #drawAuto span,.songBar #copyClip span,.songBar #loopClip span,.songBar #cutClip span,.snapLabel{font-size:0}
+ .songBar :is(#drawAuto,#copyClip,#loopClip,#cutClip){gap:0;padding:0 9px}
+ #arrange .songKeys button{padding-inline:8px}
+ .songTransport{padding:6px;gap:6px}
+ #songMenu{gap:6px}#songMenu .ico:last-child,.editStats{display:none}
+ #arrange #songWav{padding:0 9px}
+ #arrange #songPlay{min-width:41px}
+ #console.arranging #arrange{--hd:169px}
+ .songHead{padding-inline:5px}.nameTrack small{display:none}
+}
+@media (max-width:860px){#songOut{display:none}}
+@media (max-width:840px){
+ #console .top .brand svg,.top #expand{display:none}
+ #modes{gap:2px;padding:2px}#modes .utility{padding-inline:7px}
+ .top #record{font-size:11px}
+ .songBar #bring svg,.songBar #newTrack svg{display:none}
+ #songEdit{gap:6px}
+ .songBar .toolGroup button,#arrange .songKeys button{padding-inline:7px}
+}
+@media (max-width:765px){
+ #console .top .brand strong,#console .top .brand small{display:none}
+ #console .top .brand{display:none}
+ .songTransport,.songBar{padding:5px;gap:5px}
+ .songBar,.songTransport{flex-wrap:wrap}
+ .songBar .toolGroup,.songTransport .songKeys{gap:2px}
+ #songMenu{flex:1;min-width:105px}
+ #songMenu .ico,#songEdit .clipDot,.songBar .push,.songTransport .push{display:none}
+ #console.arranging #arrange{--rh:77px;--hd:135px;gap:5px}
+ #songEdit>span{display:none}.songHead{column-gap:2px}.nameTrack b{font-size:11px}
+ #songEdit{padding:4px}#songEdit button{padding-inline:6px}
+ .songHead{grid-template-columns:minmax(0,1fr) 24px 24px}
+ #songCorner{padding-inline:6px;font-size:10px}
+ #modes .utility{font-size:12px;padding-inline:5px}
+}
+@media (max-width:665px){
+ #console,#console.wide{min-height:700px;grid-template-rows:90px 100px 42px minmax(0,1fr) 44px}
+ #console.remixing{grid-template-rows:90px 92px minmax(0,1fr) 38px}
+ #console.loopView,#console.arranging{grid-template-rows:90px minmax(0,1fr) 36px;min-height:700px}
+ #console .top{display:grid;grid-template-columns:1fr auto;grid-template-rows:41px 44px;gap:0}
+ #console .top .brand,#console .top .brand strong,#console .top .brand svg{display:flex}
+ #console .top .brand{gap:5px}#console .top .brand strong{letter-spacing:-.4px;font-size:14px}
+ #console .top .actions{justify-content:flex-end;gap:5px}
+ #console .top .actions .utility{height:32px;min-height:32px;font-size:11px}
+ #modes{grid-area:2/1/3/3;display:grid;grid-template-columns:.66fr 1.31fr 1.14fr 1fr 1.3fr}
+ #modes .utility{padding-inline:3px;font-size:clamp(10px,2.9vw,13px);width:100%}
+ .songClock{margin-right:auto;order:2}
+ #songClick,#songCycle{height:35px!important}
+ #arrange #songWav{order:4}#songMenu{min-width:calc(100% - 181px)}
+ .songTransport .songKeys:last-of-type{order:3}
+ #arrange .songBar{gap:4px}
+ #arrange .songBar button,#arrange .songBar select{height:32px;font-size:12px}
+ .songBar .toolGroup button{padding-inline:6px}
+ #songEdit button{font-size:11px!important}
+ .songClock button{padding-inline:6px;min-width:48px;height:32px}
+ .songClock #songPos{min-width:80px}
+ #arrange #songMenu{padding:0 4px}
+ .songClip b{padding:0 3px}
+}
+@media (max-height:740px) and (min-width:766px){
+ #console.arranging #arrange{--rh:clamp(60px,9.75vh,77px);gap:5px;--ruler:31px}
+ .songTransport{padding-block:5px}.songClock{padding-block:2px}
+ #songEdit{padding-block:4px}
+ #modes .utility{min-height:32px;height:34px}
+}
+
+
+#panSurface{grid-column:2;grid-row:2;z-index:3;cursor:grab;touch-action:none}
+#panSurface[data-busy]{cursor:grabbing}
+#panSurface[hidden]{display:none}
+#arrange #songHand{min-width:35px;flex:none;padding-inline:8px}
+#arrange #songHand.on{color:#0c2427;background:#69e4ce}
+#songLanes{grid-column:2;grid-row:2}
+@media (max-width:995px){
+ .songBar{gap:5px}
+ #arrange #songHand{padding-inline:7px}
+}

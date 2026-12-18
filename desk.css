@@ -1,0 +1,103 @@
+#controlRoom{display:none}
+#console.wide.expert,#console.detached.wide,#console.detached.remixing,#console.noDeck.wide,#console.noDeck.remixing{grid-template-rows:clamp(52px,7vh,72px) minmax(0,1fr) clamp(38px,5.8vh,56px);min-height:595px;max-width:1920px}
+#console.expert.wide :is(.scope,#switcher,#proMixer){display:none}
+#console.expert.wide #panels{margin:0;overflow:auto}
+#console.expert.wide #controlRoom{display:grid;height:100%;width:100%;min-height:510px;min-width:0;grid-template-columns:minmax(0,1fr) clamp(223px,18.75vw,320px);grid-template-rows:44px minmax(0,1fr) 44px;gap:8px;--accent:var(--mint)}
+#controlRoom button,.winTop button,.winButton{color:#c1cada;border-radius:6px;background:linear-gradient(#2a303c,#212630);border:1px solid #3e4553;padding:0 10px;min-height:32px;gap:4px;font-size:clamp(12px,.94vw,16px)}
+#controlRoom button:hover,.winTop button:hover,.winButton:hover{border-color:#9aa7bc;color:white}
+#controlRoom button.on,.winButton.on{border-color:var(--mint);color:var(--mint);background:#1b3b39;box-shadow:0 0 9px #39f3bd0d}
+#controlRoom input[type=range]{margin:0;width:100%;height:22px;cursor:ew-resize}
+#controlRoom select,#controlRoom input:not([type=range]){width:100%;font-size:clamp(12px,.96vw,16px);padding:6px;background:#12161e;border:1px solid #36404f}
+.dsTop,.dsCross,.dsRow,.dsStereo,.dsBar,.dsTop strong,.dsTop nav,.dsKeys,.winTop,.winEntry{display:flex;align-items:center;gap:5px}
+.dsTop strong{gap:7px;font-size:clamp(14px,1.25vw,21px);padding:0 12px 0 2px}
+.dsTop strong svg{color:var(--mint);height:22px;width:22px}
+.dsTop nav button{height:35px}
+.dsMicStatus{margin-left:auto;font:12px var(--num)}
+#controlRoom .hot,.hot{color:#ff8798}
+#controlRoom button.hot{border-color:#c95768;background:#3b222a}
+.dsChannels{display:grid;grid-template-columns:repeat(10,minmax(92px,1fr));gap:clamp(4px,.5vw,10px);overflow:auto;scrollbar-width:thin;min-width:0;scrollbar-color:#465264 #11151c}
+.dsChannel,.dsMaster,.dsCross{border-radius:9px;background:linear-gradient(#232935,#181d25 80%);border:1px solid #333d4a}
+.dsChannel{position:relative;min-height:410px;display:grid;grid-template-rows:38px minmax(199px,44%) 34px 1fr 26px;padding:0 clamp(5px,.55vw,11px) 3px;box-shadow:inset 0 3px 0 var(--accent);gap:3px;min-width:0}
+.dsName{display:flex;align-items:center;gap:5px;justify-content:center;color:var(--accent);font-weight:750;letter-spacing:-.5px;font-size:clamp(12px,1vw,16px)}
+.dsName small{font:11px var(--num);color:#95a3b2}
+#controlRoom .dsName button,#controlRoom .dsParam button{background:none;padding:0;border:none;color:inherit;font-size:inherit;min-height:0}
+.dsName svg{height:14px;width:14px}
+.dsParam{display:grid;grid-template-columns:1fr auto;align-items:center;justify-items:start;font-size:clamp(10px,.72vw,12px);color:#c0cbd4;min-width:0}
+.dsChannel output{color:var(--accent);font:clamp(10px,.86vw,14px) var(--num);text-align:center}
+.dsParam input{grid-column:1/-1;accent-color:var(--accent)}
+.dsParams{display:flex;flex-direction:column;justify-content:space-evenly;gap:2px;border-block:1px solid #3a4351;padding:5px 0;min-width:0}
+#controlRoom .dsParams select{color:var(--accent);font:600 12px var(--ui);padding:5px 2px}
+.dsKeys{gap:2px}
+#controlRoom .dsKeys button{flex:auto;padding-inline:2px;font-size:clamp(10px,.8vw,13px);min-height:30px}
+#controlRoom [data-gate="7"].on{background:#662a38;border-color:#ff738c;color:#ffc9cf}
+#controlRoom [data-gate="8"].on{background:#644624;border-color:#ffcc6e;color:#ffdc97}
+#controlRoom [data-gate="9"].on{background:#6e391d;border-color:#ffa95d;color:#fff2cb}
+.dsFader{display:flex;justify-content:center;gap:6px;min-height:0;padding:5px 0}
+.dsFader .fader{max-width:50px;margin:9px 0}
+.dsFader .fader s{height:clamp(23px,3.8vh,38px)}
+.dsQuiet .dsFader .fader{opacity:.45}
+.dsMaster{grid-area:1/2/4/3;display:grid;grid-template-rows:auto auto auto 1fr;gap:7px;min-height:0;padding:clamp(8px,.95vw,16px);background:linear-gradient(165deg,#252d37,#191e27);box-shadow:inset 0 3px var(--mint)}
+.dsStereo{gap:12px}
+.dsStereo>div,.dsBar>.level{flex:1}
+.dsStereo .level{margin-block:3px;width:100%;height:6px}
+.dsMaster nav,.dsScenes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#controlRoom .dsMaster nav button{padding-inline:2px;font-size:clamp(11px,.89vw,15px);min-height:36px}
+.dsPage{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:clamp(8px,1.25vh,16px);scrollbar-width:thin;padding:0 1px 5px}
+.dsPage>*{flex:none}
+.dsPage h4{margin:6px 0 0;border-top:1px solid #454e5d;padding-top:11px;color:var(--mint);font:600 13px var(--num);letter-spacing:1px}
+.dsPage p{font-size:12px;line-height:1.55;color:#b0becd;margin:0;font-weight:500}
+.dsLine span,.dsSelect,.dsRow label{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:clamp(12px,1vw,16px)}
+.dsLine output{font:13px var(--num);color:var(--mint)}
+.dsSelect select{max-width:58%}
+.dsRow>*{flex:auto;min-width:0}
+.dsScenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#controlRoom .dsScenes button{display:block;text-overflow:ellipsis;overflow:hidden;text-align:left;min-height:41px;padding-inline:6px}
+.dsScenes small{color:#94a4ae;font-family:var(--num)}
+.dsBar span{color:#afb9cd;font:12px var(--num)}
+.dsCross{justify-content:center;gap:10px}
+.dsCross input{max-width:65%}
+.dsCross b:first-child{color:var(--mint)}.dsCross b:nth-child(3){color:#ffab68}
+#advancedToggle{width:20px;height:20px;accent-color:var(--mint)}
+.settingsFlag{display:flex;align-items:center;gap:10px;font-size:17px;cursor:pointer}
+#console .utility.away{border:1px dashed #628c99;color:#88bec8}
+#console .utility.away:after{content:'↗';font-size:11px}
+.winEntry{padding:10px 0;border-top:1px solid #363d47;gap:9px}
+.winEntry b{margin-right:auto}.winTop{justify-content:space-between}
+.winTop b{display:flex;gap:12px;align-items:center;font-size:17px}
+.winTop b svg{color:var(--mint)}
+.winTop .right{display:flex;gap:6px}
+#console.detached .winFoot{justify-content:space-between;color:#acb5c4;font-size:12px}
+#console.detached .winFoot i{font-style:normal;color:var(--mint)}
+#console.detached .winFoot button{margin:0}
+@media(max-width:1120px){
+ .dsName small{display:none}#controlRoom .dsTop button{padding-inline:6px}
+ .dsTop strong{padding-right:4px}
+}
+@media(max-width:876px){
+ #console.wide.expert #controlRoom{grid-template-columns:minmax(0,1fr) 208px;gap:5px}
+ .dsMicStatus,.dsTop strong{font-size:0;padding:0;gap:0}
+ .dsTop strong svg{display:none}
+ .dsTop{overflow:auto}
+ #controlRoom .dsTop button{min-width:auto;font-size:11px}
+}
+@media(max-width:665px){
+ #console.wide.expert:not(.detached),#console.noDeck:not(.detached):is(.wide,.remixing){grid-template-rows:90px minmax(0,1fr) 38px}
+ #console.wide.expert #controlRoom{display:grid;grid-template-columns:minmax(341px,1fr) 207px;min-width:561px}
+ #console.detached:not(.wide,.remixing,.loopView,.arranging){grid-template-rows:56px 100px 42px minmax(0,1fr) 40px}
+ #windows svg,.winTop .right button svg{display:none}
+ #console footer button{font-size:11px;padding:0 3px}
+ .winTop b{font-size:13px}
+}
+
+#controlRoom .dsName .dsPlay{width:27px;height:27px;background:#26313c;border-radius:50%}
+#controlRoom .dsName .dsPlay.on{background:var(--accent);color:#121a23}
+@media(max-width:1330px){.dsLoad svg{display:none}}
+.dsScroll:not([hidden]){display:flex;gap:4px}
+#controlRoom .dsScroll button{width:35px;height:35px;padding:0;flex-shrink:0}
+.dsTop>.dsScroll:not([hidden]){margin-left:auto}
+.dsScroll:not([hidden])+.dsMicStatus{margin-left:0}
+#console button.micStop[hidden],.dsScroll[hidden]{display:none}
+#console button.micStop{font:600 12px var(--ui);height:30px;padding:0 8px;border:1px solid #66522b;color:#ffd580;background:#291f0c}
+#console button.micStop.hot{border-color:#cc425a;background:#561a2a;color:#ffd2d6}
+@media(max-width:1090px){#controlRoom .dsMicStatus{display:none}}
+@media(max-width:820px){#controlRoom #dsPrefs{display:none}footer:has(.micStop:not([hidden])) .notice{display:none}}

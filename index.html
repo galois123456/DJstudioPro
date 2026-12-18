@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DJ Studio Pro">
+<title>DJ Studio Pro · v1.16</title>
+<link rel="apple-touch-icon" href="./icon.png"><link rel="icon" href="./icon.png">
+<link rel="stylesheet" href="./studio.css">
+<link rel="stylesheet" href="./remix.css">
+<link rel="stylesheet" href="./live.css">
+<link rel="stylesheet" href="./arrange.css">
+<link rel="stylesheet" href="./desk.css">
+<link rel="stylesheet" href="./piano.css">
+<link rel="stylesheet" href="./score.css">
+<link rel="stylesheet" href="./performance.css">
+</head>
+<body>
+<main id="console">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M4 13v6m7-12v18m7-22v26m7-19v12m7-15v18m6-12v6"/></svg><strong>DJ Studio <b>PRO</b></strong><small>v1.16</small></div>
+    <div class="master"><button id="mute" title="마스터 음소거" data-icon="volume"></button><input id="master" aria-label="마스터 볼륨" type="range" min="0" max="1.25" step=".005" value=".75"><div class="levelPair"><div class="level" id="vuL"></div><div class="level" id="vuR"></div></div></div>
+    <nav id="modes" aria-label="작업 화면">
+      <button class="utility" id="showDeck" title="덱" data-icon="deck"><span>덱</span></button>
+      <button class="utility" id="showLive" title="라이브 루프" data-icon="launch"><span>라이브 루프</span><i hidden></i></button>
+      <button class="utility" id="showArrange" title="멀티트랙" data-icon="arrange"><span>멀티트랙</span><i hidden></i></button>
+      <button class="utility" id="showRemix" title="리믹스" data-icon="pads"><span>리믹스</span><i hidden></i></button>
+      <button class="utility" id="showMixer"  title="4CH 믹서" data-icon="mix"><span>4CH 믹서</span></button>
+    </nav>
+    <div class="actions">
+      <button id="record" class="utility"><i class="dot"></i><span>녹음</span></button>
+      <button id="midi" class="utility" data-icon="midi">MIDI</button>
+      <button id="prefs" class="utility" title="오디오 설정" data-icon="settings"><span>설정</span></button>
+      <button id="help" title="사용법과 단축키" data-icon="help"></button>
+      <button id="expand" title="전체 화면" data-icon="expand"></button>
+    </div>
+  </header>
+  <section id="arrange" aria-label="멀티트랙 편집기"></section>
+  <section id="live" aria-label="라이브 루프 공연"></section>
+  <section class="scope" aria-label="확대 파형">
+    <div id="scopes"></div>
+    <div class="zoom"><button id="zoomIn" title="파형 확대" data-icon="plus"></button><button id="zoomOut" title="파형 축소" data-icon="minus"></button></div>
+  </section>
+  <div id="switcher"><button data-side="0">왼쪽 덱</button><button data-side="1">오른쪽 덱</button><button data-side="2">믹서</button></div>
+  <div id="panels" data-side="0">
+    <section id="remix" aria-label="리믹스"></section><div id="proMixer"></div><section id="controlRoom" aria-label="통합 믹서"></section><div class="well" id="well0"></div>
+    <section id="mixer">
+      <div class="mixHead"><span id="onLeft">A</span><b>MIXER</b><span id="onRight">B</span></div>
+      <div id="knobs"></div>
+      <div class="fades"><div class="ch" id="ch0"></div><div class="scale" id="scale"></div><div class="ch" id="ch1"></div></div>
+      <div class="xfade">
+        <div><b>A</b><span>CROSSFADER</span><b>B</b></div>
+        <div class="xfader" role="slider" tabindex="0" id="cross" aria-label="크로스페이더"><i></i><s></s></div>
+      </div>
+    </section>
+    <div class="well" id="well1"></div>
+  </div>
+  <footer>
+    <button id="library" data-icon="library">음악 보관함 <em id="count">2</em></button>
+    <button id="recordings" data-icon="wave">녹음 파일 <em id="recCount">0</em></button>
+    <button id="windows" title="추가 창 열기" data-icon="windows">추가 창</button><div class="spacer"></div><button class="micStop" hidden></button><div id="status"><i class="dot"></i><span>데모 준비 중</span></div>
+    <button id="output" data-icon="phones">스테레오</button>
+  </footer>
+</main>
+<input type="file" accept="audio/*,.flac,.wav,.aif,.aiff,.aac,.m4a,.mp3,.ogg,.opus" multiple hidden id="pick">
+<dialog id="dialog"><div class="dialogHead"><h2></h2><button id="close" title="닫기" data-icon="x"></button></div><section id="content"></section></dialog>
+<div id="toast" role="status"></div><div id="learnBar" hidden><span></span><button>종료</button></div>
+<script src="./engine.js"></script>
+<script src="./studio.js"></script>
+<script src="./remix.js"></script>
+<script src="./live-kit.js"></script>
+<script src="./live.js"></script>
+<script src="./arrange-core.js"></script>
+<script src="./track-files.js"></script>
+<script src="./arrange.js"></script>
+<script src="./desk.js"></script>
+<script src="./midi-kit.js"></script>
+<script src="./notation-core.js"></script>
+<script src="./engravings.js"></script>
+<script src="./score-render.js"></script>
+<script src="./read-score.js"></script>
+<script src="./score.js"></script>
+<script src="./piano.js"></script>
+<script src="./performance.js"></script>
+<script src="./windows.js"></script>
+</body></html>

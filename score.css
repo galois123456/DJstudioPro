@@ -1,0 +1,94 @@
+/* Score surface and sheet reader */
+#arrange #toScore{border-color:#347f77;background:#1a3a3b;color:#82f0db}
+#scEditor,.sheetMode #pnBoard,.sheetMode #pnDynamics,.sheetMode .pnOnly,.sheetMode .pnActions .pnGroup:last-child{display:none!important}
+#arrange #pianoRoll.sheetMode{grid-template-rows:auto auto minmax(0,1fr) auto}
+#arrange #pianoRoll.sheetMode #scEditor{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0;min-height:0;min-width:0;border:1px solid #353e4b;border-radius:9px;overflow:hidden;background:#1a212c}
+#arrange #pianoRoll .scTabs{background:#0f131a;border:1px solid #394352;padding:3px;border-radius:8px;gap:0}
+#arrange #pianoRoll .scTabs button{background:none;border:none;height:clamp(30px,4.2vh,38px);color:#aebaca;padding:0 10px}
+#arrange #pianoRoll .scTabs button.on{color:#ecfffc;box-shadow:inset 0 0 0 1px #37b295;background:#194e47}
+#arrange #pianoRoll .scTabs #RollView.on{background:#413461;box-shadow:inset 0 0 0 1px #9384ce}
+#scTools,.scFoot,.scForm label,.omBar,.omRow{display:flex;align-items:center;gap:6px}
+#scTools,.scFoot{overflow-x:auto;min-width:0;scrollbar-width:thin;padding:7px 9px;background:linear-gradient(#242d39,#1b222d)}
+#scTools>*,.scFoot>*{flex:none}
+#scTools>.push,.scFoot>.push{flex:1}
+#scTools button,#arrange #pianoRoll #scTools select,.scFoot button,.omBar button,.omRow button{min-height:35px;background:#2c3542;border:1px solid #424f62;border-radius:6px;font:600 clamp(12px,1vw,15px) var(--ui);color:#dde4ef;padding:0 10px;gap:5px}
+#scTools button:hover,.scFoot button:hover,.omBar button:hover,.omRow button:hover{border-color:var(--mint)}
+#scTools #scRead,#scTools #scSave{color:#91f6e1;background:#193b3a;border-color:#39766a}
+#arrange #pianoRoll #scTools button.on,.omRow button.on{background:#214941;color:#79ffdf;border-color:#31c4a4}
+#arrange #pianoRoll #scErase.on{background:#5b2f38;border-color:#dc6a75;color:#ffc1cb}
+#scDesk{position:relative;background:#10151d;overflow:auto;padding:15px clamp(10px,2vw,42px);overscroll-behavior:contain;scrollbar-color:#49576d #111722;scrollbar-width:thin;min-height:0;min-width:0}
+#scPage{position:relative;margin:auto;min-width:680px;box-shadow:0 5px 18px #030508b0;border-radius:4px}
+#scPage .scSheet{display:block;width:100%;height:auto;border-radius:3px;background:#fff;touch-action:pan-x pan-y}
+#scDesk[data-tool="Write"] .scSheet{cursor:crosshair;touch-action:pan-x pan-y}
+#scDesk[data-tool="Erase"] .scHead{cursor:no-drop}
+.scHead{cursor:grab;touch-action:none}
+.scHead.selected,.scHead:hover{color:#087f70}
+.scHead.selected .scHalo{fill:#41dcaf75;stroke:#119476;stroke-width:1.1}
+.scHead:hover .scHalo{fill:#5bedc54c}
+#scNeedle{position:absolute;border-left:2px solid #ee6251;pointer-events:none;box-shadow:0 0 3px #ff735347}
+#scNeedle:before{content:'';position:absolute;left:-6px;top:-2px;border:5px solid transparent;border-top:9px solid #ee6251}
+.scFoot{font-size:12px;min-height:41px;gap:8px;color:#aec0d2;padding-block:4px}
+.scFoot button{min-height:31px;font-size:12px;color:#cfdaeb;background:#212936}
+#scInfo{color:#c6baff;background:transparent;border-color:transparent}
+#scCount{font:13px var(--num);min-width:48px;text-align:center}
+#scHint{white-space:nowrap;font-size:12px;color:#aab9cd}
+.scForm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.scForm label{align-items:stretch;flex-direction:column;color:#c1cde0}
+.scForm button{align-self:end}
+.scForm select{width:100%;height:41px}
+#dialog:has(.omBox){width:min(1050px,96vw);max-width:none;max-height:94dvh}
+.omBox{display:grid;gap:10px;min-width:0}
+.omBox p{margin:0;line-height:1.5}
+.omBar,.omRow{flex-wrap:wrap;gap:7px}
+.omRow>label,.omBar>label{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.omRow select,.omRow input,.omBar select,.omBar input{font-size:13px;padding:7px;max-width:144px;min-height:35px}
+.omBox [hidden]{display:none!important}
+.omRow input[type=number]{width:80px}
+.omBar output,.omRow output{color:var(--mint)}
+#omView{overflow:auto;max-height:42dvh;min-height:125px;background:#10141a;border:1px solid #434e5b;border-radius:7px;overscroll-behavior:contain}
+#omPaper{width:100%;position:relative;min-width:500px;cursor:crosshair;touch-action:pan-x pan-y}
+#omView canvas{display:block;width:100%;height:auto}
+#omOverlay{position:absolute;inset:0}
+#omMessage{color:#9fdbd7;line-height:1.5;white-space:normal}
+#omMessage.warn{color:#ffb49c}
+#omLoad,#omTake{background:#175048;border-color:#3cbaa2;color:#aaffef}
+#omControls{border-top:1px solid #3b4654;padding-top:9px}
+#omSource{font-size:12px;color:#afbdcf}
+@media (max-width:1300px){
+ #arrange #pianoRoll .pnActions{gap:5px}
+ #arrange #pianoRoll .pnActions button{padding-inline:7px;font-size:12px}
+ #arrange .songBar button{padding-inline:8px}
+ #scTools{gap:4px;padding:6px}#scTools button{padding-inline:8px}
+ #scTools .ico{width:15px}
+}
+@media(max-width:1130px){
+ #scTools button,#arrange #pianoRoll #scTools select{padding:0 7px;min-height:34px;font-size:12px}
+ #scTools .ico,.scTabs .ico,#toScore .ico,#scHint{display:none}
+ #arrange #pianoRoll .pnActions{flex-wrap:wrap}
+ #arrange #pianoRoll .pnActions button{padding-inline:6px}
+ #scTools{flex-wrap:wrap}
+ #arrange .songBar #toScore{padding-inline:7px}
+}
+@media(max-width:880px){
+ #arrange #pianoRoll.sheetMode .pnActions #pnAll,#arrange #pianoRoll.sheetMode .pnActions #pnListen svg{display:none}
+ .scFoot{gap:4px;padding-inline:4px}
+ #scTools{padding:5px}
+ #scTools button,#arrange #pianoRoll #scTools select{padding-inline:6px}
+ #scDesk{padding:9px}
+ #scPage{min-width:585px}
+}
+@media(max-width:625px){
+ .scForm{grid-template-columns:1fr}
+ #scInfo{max-width:147px;overflow:hidden}
+ #scPage{min-width:560px}
+ .omBox{gap:6px}
+}
+
+#arrange #pianoRoll .qPanel{gap:0}
+#arrange #pianoRoll .qPanel>#pnQuant{border-radius:6px 0 0 6px;color:#98f7e4;border-color:#3a756b;background:#1b3e3d}
+#arrange #pianoRoll .qPanel>#pnSnap{border-radius:0;min-width:65px;max-width:106px;border-inline:0}
+#arrange #pianoRoll .qPanel>#pnQMode{border-radius:0 6px 6px 0;color:#b2d5de;font-size:12px;padding:0 7px}
+.scForm #qStrength{width:100%;min-height:24px}
+.scForm #qValue{color:var(--mint)}
+@media(max-width:1340px){#arrange #pianoRoll .pnActions{flex-wrap:wrap}}
+

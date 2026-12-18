@@ -1,0 +1,72 @@
+#arrange #toPiano,#arrange :is(#editMidi,#toNotes){border-color:#5c538b;background:#2c2748;color:#d9ccff}
+#pianoRoll{display:none}
+#console.arranging #arrange.pianoOpen{display:block;min-height:0}
+#arrange.pianoOpen>:not(#pianoRoll){display:none!important}
+#arrange.pianoOpen #pianoRoll{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) clamp(55px,11vh,118px) auto;gap:6px;min-width:0;--accent:#b1a1fc;--keyCol:64px;--lineCol:#8998b9}
+.pnTransport,.pnActions,.pnGroup,.pnBottom,.pnTransport label,.pnBottom label,#pnDynamics{display:flex;align-items:center;gap:5px;min-width:0}
+.pnTransport,.pnActions,.pnBottom{gap:9px;overflow:auto;scrollbar-width:thin;padding:5px 0}
+.pnTransport,.pnBottom{background:linear-gradient(#222936,#191e28);padding:9px 10px;border:1px solid #333d4e;border-radius:10px}
+.pnTransport label,.pnBottom label,.pnHint{font-size:13px;color:#aebacd;white-space:nowrap}
+#arrange #pianoRoll :is(.pnTransport,.pnActions,.pnBottom) button,#arrange #pianoRoll select{height:clamp(36px,4.8vh,48px);background:linear-gradient(#343b48,#222936);border:1px solid #444f64;border-radius:6px;color:#dde4ec;padding-inline:10px;gap:6px}
+#arrange #pianoRoll :is(.pnTransport,.pnActions,.pnBottom) button:hover{border-color:var(--mint)}
+#arrange #pianoRoll button.on,#arrange #pianoRoll #pnApply{background:#352f54;color:#d6c7ff;border-color:#9282e2}
+#arrange #pianoRoll #pnPlay{background:linear-gradient(#6ef1d6,#35cba9);color:#07231e;border-color:#52ebcc;min-width:45px}
+#pnPlay svg,#pnHome svg,#pnStop svg{fill:currentColor}
+#arrange #pianoRoll #pnRec{color:#ff7788;font-size:19px}
+#arrange #pianoRoll #pnRec.on{background:#bc3044;color:white;border-color:#f99}
+#pianoRoll :is(.pnTransport,.pnActions,.pnBottom)>:not(.push,#pnName){flex:none}
+#pnName{width:clamp(112px,14vw,240px);min-width:92px;color:#e4dbff;background:#191a2a}
+#pnTime{font:16px var(--num);color:var(--mint);letter-spacing:-.4px;text-align:center;white-space:nowrap}
+#pnTempo{width:73px}#pnBars{width:58px}
+#pnTempo,#pnBars{font:14px var(--num)!important;padding:8px 3px;text-align:center}
+#pnBoard{position:relative;overflow:auto;min-width:0;min-height:0;border-radius:9px;isolation:isolate;background:#10141b;scrollbar-width:thin;scrollbar-color:#515e78 #141821;overscroll-behavior:contain}
+#pnCanvas{display:grid;position:relative;width:calc(var(--pw) + var(--keyCol));grid-template-rows:34px calc(var(--rh)*128);grid-template-columns:var(--keyCol) var(--pw)}
+.pnCorner,#pnRuler{position:sticky;top:0;z-index:6;line-height:34px;font:13px var(--num);background:#293343;color:#e0e5ed;border-bottom:1px solid #364356}
+.pnCorner{left:0;z-index:9;display:grid;place-items:center;font:10px var(--num);color:#9bafc4;letter-spacing:1px}
+#pnRuler{cursor:crosshair;touch-action:none}
+#pnRuler b{position:absolute;bottom:7px;padding-left:7px;pointer-events:none}
+#pnGrid,#pnRuler{background-image:linear-gradient(90deg,#8a99b645 1px,transparent 1px),linear-gradient(90deg,#9daac421 1px,transparent 1px),linear-gradient(90deg,#96a1c411 1px,transparent 1px);background-size:var(--bar) 100%,var(--beat) 100%,var(--sub) 100%}
+#pnKeys{position:sticky;left:0;z-index:5;background:#121722;box-shadow:3px 0 6px #0003}
+#pnKeys button{display:block;height:var(--rh);border-radius:0;width:100%;background:linear-gradient(90deg,#adb6c7,#e6e9ef);color:#131f2e;font:11px var(--num);text-align:right;border:0;border-bottom:1px solid #485262;touch-action:none}
+#pnKeys button.black{background:linear-gradient(90deg,#141823 10%,#303849 58%,#0a101a 65%,#9da7b6 66%,#dce0eb 100%)}
+#pnKeys button.lit,#pnKeys button:active{background:var(--mint)}
+#pnGrid{position:relative;background-color:#1a2230;overflow:hidden;touch-action:none}
+#pnGrid:before{content:'';position:absolute;inset:0;pointer-events:none;--k:#10172291;--w:transparent;
+ background:linear-gradient(#a4b9d812 1px,transparent 1px) 0 0/100% var(--rh),linear-gradient(var(--w) 0 8.333%,var(--k) 8.333% 16.667%,var(--w) 16.667% 25%,var(--k) 25% 33.333%,var(--w) 33.333% 41.667%,var(--k) 41.667% 50%,var(--w) 50% 66.667%,var(--k) 66.667% 75%,var(--w) 75% 83.333%,var(--k) 83.333% 91.667%,var(--w) 91.667% 100%) 0 0 /100% calc(var(--rh) * 12)}
+#pnNotes{position:absolute;inset:0}
+.pnNote{position:absolute;display:flex;align-items:center;justify-content:flex-start;overflow:hidden;font:600 10px var(--num);height:calc(var(--rh) - 2px);border-radius:3px;color:#071a24;cursor:move;opacity:var(--strength);text-indent:4px;border:1px solid #bcfff454;box-shadow:inset 0 2px #ffffff25;background:var(--tint);min-width:3px}
+.pnNote.picked{opacity:1;background:#ffc976;color:#402514;border-color:#fff4cd;z-index:1}
+.pnNote i{position:absolute;width:min(32%,12px);height:100%;right:0;top:0;border-right:3px solid #0002;cursor:ew-resize}
+#pnBox{position:absolute;z-index:2;background:#8ab6fc26;border:1px solid #bce4ff;pointer-events:none}
+#pnLine{position:absolute;top:0;bottom:0;width:2px;background:#ff806e;z-index:4;pointer-events:none}
+#pnLine i{position:sticky;display:block;top:34px;width:12px;height:11px;margin-left:-5px;clip-path:polygon(0 0,100% 0,50% 100%);background:#ff806e}
+#pnDynamics{border-radius:6px;background:#1d2430;gap:0;overflow:hidden}
+#pnDynamics label{width:var(--keyCol);font:11px var(--num);text-align:center;color:#9aaaba}
+#pnVClip{min-width:0;flex:1;height:100%;overflow:hidden}
+#pnVelocity{position:relative;height:100%;background:linear-gradient(transparent 48%,#8294a33a 49%,transparent 51%);touch-action:none}
+#pnVelocity i{width:7px;position:absolute;bottom:0;background:#55c9b0;border-radius:4px 4px 0 0;cursor:ns-resize}
+#pnVelocity i:before{content:'';position:absolute;top:0;left:-3px;right:-3px;height:10px;border-radius:50%;background:#7df1db}
+#pnVelocity i.picked,#pnVelocity i.picked:before{background:#ffcb71;z-index:2}
+#pnStatus{font-size:13px;color:#dbcaff;min-width:97px}
+#pnV{font:13px var(--num);min-width:29px}
+.pnBottom input{width:clamp(80px,13vw,220px)}
+@media(max-width:1180px){
+ #arrange #pianoRoll :is(.pnTransport,.pnActions,.pnBottom) button,#arrange #pianoRoll select{font-size:12px;padding-inline:7px}
+ .pnActions,.pnTransport,.pnBottom{gap:5px}
+ .pnGroup{gap:3px}.pnHint{display:none}
+ #pnName{width:115px}
+ #pnTime{font-size:13px}
+}
+@media(max-width:1020px){
+ #arrange #toPiano{padding:0 8px;font-size:12px}
+ #pnBack svg,#pnApply svg,#pnFile svg,#pnListen svg,#arrange #toPiano svg,.pnTransport .push,.pnActions .push{display:none}
+ .pnTransport,.pnActions{flex-wrap:wrap;padding:4px}
+ #pnName{flex:1;min-width:80px}
+ #arrange #pianoRoll .pnTransport button,#arrange #pianoRoll .pnActions button{min-width:31px;padding-inline:6px;font-size:12px}
+ .pnTransport label{font-size:11px}
+ #pnTempo{width:53px}#pnBars{width:41px}
+ #pnTempo,#pnBars{appearance:textfield}
+ .pnBottom{padding:4px}
+}
+@media(max-width:780px){.pnBottom{flex-wrap:wrap}.pnTransport label,.pnActions button{font-size:11px!important}#arrange #pianoRoll .pnTransport button,#arrange #pianoRoll .pnActions button,#arrange #pianoRoll select{height:33px}#pnTime{font-size:12px}}
+

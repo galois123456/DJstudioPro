@@ -1,0 +1,96 @@
+/* Keep filename intrinsic width out of every channel's grid. */
+.wide #proMixer{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.08fr);grid-template-rows:minmax(0,1fr)}
+#proMixer .strip{grid-template-columns:minmax(0,1fr);min-height:0}
+#proMixer :is(.strip,.stripTop,.stripBody,.stripModes,.stripRange>div,.busRule,.busCross)>*{min-width:0;max-width:100%}
+#proMixer .strip:not(.busStrip)>.stripTop{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(30px,19%);width:100%;gap:clamp(4px,.46vw,9px)}
+#proMixer .proName{white-space:nowrap;max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis}
+#proMixer .stripModes{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+#proMixer .stripBody~.stripModes{grid-template-columns:minmax(24px,18%) repeat(3,minmax(0,1fr))}
+#proMixer .stripModes small{width:auto}
+#proMixer .busStrip .stripModes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#proMixer .stripModes button:not([data-restore]):not(.proName){padding-inline:1px}
+#proMixer .busRule{gap:4px}#proMixer .busRule select{padding-inline:2px}
+#proMixer .stripVolume .volumeRow{width:100%;justify-content:center}
+#proMixer .stripVolume .fader{min-width:0}
+#proMixer .busStrip{grid-template-rows:9% 9% minmax(0,1fr) 8% 8% 9% 10%}
+@media(max-width:1120px){
+ #proMixer .stripBody{gap:4px;grid-template-columns:minmax(0,1fr) 28%}
+ #proMixer .stripRange output{font-size:10px}
+ #proMixer .stripVolume .meter{width:6px}
+ #proMixer .stripVolume .volumeRow{padding-inline:0}
+ #proMixer .busRule label{font-size:10px}
+}
+
+/* A persistent hardware switch on each deck. */
+.deck>.track button.art{display:block;position:relative;padding:0;min-width:34px;cursor:pointer;flex:none;outline:1px solid #ffffff21}
+.deck>.track .art::after{content:"";position:absolute;bottom:0;right:0;width:15px;height:15px;background:repeating-linear-gradient(#0d121b 0 1px,transparent 1px 5px),repeating-linear-gradient(90deg,#0d121b 0 1px,var(--accent) 1px 5px);border:3px solid #0d121b;border-radius:5px;box-sizing:content-box;box-shadow:0 0 5px #0006}
+.deck.hasPad>.track .art::after{background:radial-gradient(circle,#101518 12%,var(--accent) 16% 33%,#131820 37% 60%,var(--accent) 64% 72%,#131820 76%)}
+.deck>.track button.art:hover,.deck.hasPad>.track button.art{outline:2px solid var(--accent)}
+.deck.hasPad{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(53px,7.8vh,85px) minmax(0,1fr) clamp(44px,6vh,65px)}
+.padPanel,.deck.hasPad>:is(.overview,.stage,.pads,.padbar){display:none}
+.deck.hasPad:not(.expandFX)>.padPanel{display:grid;grid-template-rows:clamp(36px,4.6vh,46px) minmax(0,1fr);gap:clamp(5px,1vh,12px);padding-bottom:clamp(7px,1.35vh,18px);min-height:0;min-width:0;container-type:size;container-name:padLayout}
+.surfaceBar,.surfaceBank,.surfaceBar label{display:flex;align-items:center;min-width:0;gap:clamp(4px,.48vw,9px)}
+.surfaceBar{border-radius:7px;color:#cbd5e2}
+.surfaceBar button,.surfaceBar select{background:linear-gradient(#303743,#222732);height:100%;min-width:0;font-size:clamp(12px,.9vw,15px);border:1px solid #464d59;border-radius:6px;padding:0 clamp(6px,.73vw,14px)}
+.surfaceBar select{padding-inline:5px;color:#e6edf6}
+.surfaceBank{height:100%;gap:0;background:#0d1117;border-radius:7px;padding:3px}
+.surfaceBank button{height:100%;font:600 14px var(--num);background:transparent;color:#9aafbf;border-color:transparent;min-width:32px}
+.surfaceBar button.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,#151b24)}
+.surfaceBar label{flex:1;gap:6px;padding:0 4px}
+.surfaceBar label input{width:100%;min-width:0;height:30px}
+.surfaceBar .surfaceStop .ico{display:block;width:13px;height:13px;fill:#fa8d9f;color:#fa8d9f}
+.surfaceGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));min-width:0;min-height:0;gap:clamp(6px,.75vw,14px)}
+.surfaceGrid .surfaceHit{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:3px;padding:clamp(7px,1vh,12px) clamp(7px,.82vw,14px);min-width:0;min-height:0;overflow:hidden;border-radius:10px;touch-action:none;user-select:none;-webkit-touch-callout:none;color:var(--ink);background:linear-gradient(153deg,color-mix(in srgb,var(--ink) 19%,#242930),color-mix(in srgb,var(--ink) 6%,#171b21));border:1px solid color-mix(in srgb,var(--ink) 55%,#1c2430);box-shadow:0 3px 0 #090b0f,0 4px 6px #06080b70,inset 0 1px 0 #ffffff1a,inset 0 -3px 0 color-mix(in srgb,var(--ink) 60%,#161e28)}
+.surfaceHit *{pointer-events:none}
+.surfaceHit span{display:flex;align-items:center;justify-content:space-between;line-height:1}
+.surfaceHit em,.surfaceHit small,.surfaceHit kbd{font:600 clamp(10px,.8vw,13px)/1 var(--num);font-style:normal;letter-spacing:.03em}
+.surfaceHit kbd{color:#d3dde5;font-weight:400;opacity:.7}
+.surfaceHit b{text-align:left;color:#f7fbff;font-size:clamp(13px,1.1vw,20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.surfaceHit svg{width:100%;height:24%;stroke:currentColor;stroke-width:1.4;opacity:.67}
+.surfaceHit small{font-size:clamp(9px,.64vw,11px);text-align:left;opacity:.8;letter-spacing:.08em}
+.surfaceGrid .surfaceHit:is(.sounding,[data-busy]){color:#0d151b;background:var(--ink);box-shadow:0 0 15px color-mix(in srgb,var(--ink) 37%,transparent),inset 0 0 14px #fff6;transform:translateY(2px)}
+.surfaceHit:is(.sounding,[data-busy]) :is(b,kbd){color:inherit}
+.editing .surfaceHit{border-style:dashed;border-color:var(--ink)}
+@container padLayout (max-height:410px){.surfaceHit svg{display:none}.surfaceGrid .surfaceHit{padding-block:7px 9px}}
+@container padLayout (max-height:320px){.surfaceHit small{display:none}.surfaceGrid{gap:5px}.surfaceGrid .surfaceHit{padding:5px 7px 8px}}
+@container padLayout (max-width:460px){.surfaceStop span,.surfaceBar label .ico{display:none}.surfaceBar{gap:5px}.surfaceBar button{padding-inline:7px}.surfaceGrid{gap:6px}}
+@media(max-width:1100px){.track button.art{width:36px;height:36px}.surfaceBar label .ico,.surfaceStop span{display:none}.surfaceStop{min-width:32px!important}}
+
+/* Arrangement and file tools */
+.songHead .nameTrack{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;overflow:hidden}
+.songHead .nameTrack small{display:block;font:600 11px/1.15 var(--ui);color:#aebdce;white-space:nowrap}
+.songHead .nameTrack b{display:block;width:100%;line-height:1.2}
+#songEdit :is(#editMidi,#fadeRegion,#freezeTrack){color:var(--mint)}
+#songEdit button{flex-shrink:0}
+#songEdit .push{min-width:0}
+#songEdit b{min-width:0}
+.outPanel,.outGroup,.fadeForm,.surfaceForm{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+.outGroup{gap:8px;padding-top:12px;border-top:1px solid #373d48}
+#content .outGroup h3{font-size:14px;color:#e3e9f1;margin:0}
+#content :is(.outPanel,.fadeForm,.surfaceForm) p{font-size:13px;line-height:1.55;margin:0;color:#aab9c9}
+.outTitle,.outState{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.outTitle b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outTitle span{font-size:13px;font-weight:500;color:#a8b6c9;white-space:nowrap}
+.outGrid,.surfaceSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.outChoice{display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:5px;min-width:0;min-height:68px;border:1px solid #444e60;color:#ecf5ff;background:linear-gradient(150deg,#303845,#242a33);padding:10px 13px;white-space:normal;word-break:keep-all}
+.outChoice b{font-size:15px}.outChoice small{color:#b9c6d6;font-size:12px;line-height:1.4}
+.outChoice:is([data-export=mix],[data-export=wav],#addMidiRow) b{color:var(--mint)}
+.outChoice:not(:disabled):hover{border-color:var(--mint)}
+.outState{position:sticky;bottom:0;flex-wrap:wrap;border-top:1px solid #3b444f;padding:10px 0 4px;background:#1d2129}
+.outState progress{width:100%;height:7px;accent-color:var(--mint)}
+.outState output{font-size:13px;flex:1;min-width:120px;color:#b6c7d9;overflow-wrap:anywhere}
+.outSave{border-radius:7px;background:var(--mint);color:#102123;text-decoration:none;padding:10px 13px;font-weight:700;font-size:14px}
+.outState [hidden]{display:none!important}
+.fadeForm canvas{height:108px;border-radius:6px;background:#10141c}
+.fadeForm>label,.surfaceForm>label{display:grid;grid-template-columns:82px minmax(0,1fr) 82px auto;gap:8px;align-items:center;min-height:36px;font-size:14px}
+.surfaceForm>label{grid-template-columns:65px minmax(0,1fr) 92px}
+.surfaceForm output{text-align:right;font:13px var(--num);color:var(--mint)}
+.surfaceSelect label{display:grid;gap:6px;color:#b5c5d8;font-size:13px}
+:is(.surfaceForm,.fadeForm) input[type=range]{width:100%;height:34px}
+@media(max-width:620px){
+ .outGrid{gap:6px}.outChoice{padding:10px}.outChoice b{font-size:13px}.outChoice small{font-size:11px}
+ #content:has(.outPanel,.surfaceForm,.fadeForm){padding:13px}
+ .fadeForm>label{grid-template-columns:70px minmax(0,1fr) 66px auto;gap:5px;font-size:13px}
+}
+@media(max-height:740px),(max-width:1000px){.songHead .nameTrack small{font-size:10px}#songEdit>span.editStats{display:none}#songEdit{gap:6px}#songEdit button{padding-inline:7px}}
+

@@ -1,0 +1,188 @@
+/* DJ Studio Pro · Live Loops */
+#live{display:none}
+#console.loopView{grid-template-rows:clamp(52px,7vh,72px) minmax(0,1fr) clamp(38px,5.8vh,57px);max-width:1920px;min-height:604px}
+#console.loopView .scope,#console.loopView #switcher,#console.loopView #panels{display:none}
+#console.loopView #live{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(6px,1.05vh,13px);min-height:0;min-width:0}
+#showLive{color:#7debd8;position:relative}
+#showLive.on{background:#123a36;color:#68ffdf;border-color:#43ceb1}
+#showLive i{position:absolute;right:4px;top:4px;width:6px;height:6px;background:#42eccc;border-radius:50%;box-shadow:0 0 9px #2dd2b6}
+.preparing{padding:16vh 0;text-align:center;color:#58e3c6}
+.loopHead,.loopFoot,.beatClock>div,.loopQuant,.loopGain,.loopTempo,.loopCorner,.loopCorner span,.clipLabel,.clipMeta,.clipSources,.clipTools,.fxNav{display:flex;align-items:center}
+.loopHead,.loopFoot{gap:clamp(5px,.62vw,12px);min-width:0}
+.loopHead{background:linear-gradient(#21262f,#181d25);padding:clamp(7px,1.05vh,12px) clamp(9px,1vw,17px);border:1px solid #343b4a;border-radius:11px}
+.loopFlex{flex:1;min-width:0}
+.loopBrand{display:flex;flex-direction:column;gap:3px;padding-right:clamp(6px,1vw,22px);min-width:0;flex:0 1 13%;overflow:hidden}
+.loopBrand b{font-size:clamp(14px,1.3vw,21px);letter-spacing:1.1px;white-space:nowrap;color:#68edd1}
+.loopBrand span{font-size:clamp(12px,.96vw,15px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bfccdc}
+.loopHead button,.loopFoot button,.loopHead select,.loopTempo,.beatClock{height:clamp(38px,4.95vh,49px);background:#262b35;border:1px solid #454c5b;color:#e4eaf5;border-radius:7px;padding:0 clamp(8px,.88vw,16px);font-size:clamp(13px,1.01vw,16px)}
+.loopHead button,.loopFoot button{box-shadow:0 2px 3px #090b1055,inset 0 1px #ffffff08}
+.loopHead select,.loopTempo,.beatClock{background:#0f131a;border-color:#363e4e}
+.loopHead .on,.loopFoot .on{color:#63efd4;border-color:#4bcbb2;background:#173e38}
+.loopHead .stopKey{color:#ffacb0;background:#3e262e;border-color:#71404d}
+.stopKey svg,.lStop svg{fill:currentColor;stroke-width:0}
+.beatClock{display:grid;grid-template-rows:1fr 4px;align-items:center;min-width:95px;text-align:center;padding:0 12px 6px}
+.beatClock b{color:#d0f9ef;font:clamp(17px,1.46vw,22px) var(--num)}
+.beatClock>div{gap:3px}
+.beatClock i{flex:1;height:3px;border-radius:2px;background:#37414a}
+.beatClock i.pulse{background:#51fddd;box-shadow:0 0 6px #35deca}
+.loopTempo{gap:5px;padding:0 9px;color:#a4b0c5;font:12px var(--num)}
+.loopTempo input{padding:0;border:0;width:5.45ch;appearance:textfield;font:clamp(15px,1.25vw,19px) var(--num);background:none;text-align:center}
+.loopTempo input::-webkit-inner-spin-button{appearance:none}
+.loopQuant{gap:7px;margin-left:.4vw;color:#bac8d9}
+.loopViewport{overflow:auto;min-height:0;min-width:0;overscroll-behavior:contain;scrollbar-width:thin}
+#loopBoard{--g:clamp(4px,.52vw,10px);display:grid;grid-template-columns:clamp(180px,15.4vw,278px) repeat(8,minmax(0,1fr));grid-template-rows:clamp(47px,5.9vh,70px) repeat(8,minmax(0,1fr));height:100%;min-width:727px;min-height:438px;gap:var(--g)}
+.loopCorner,.launchCol,.loopRow,.loopCell{min-width:0;min-height:0;border-radius:8px}
+.loopCorner{justify-content:space-between;color:#8492a6;letter-spacing:1.3px;font:12px var(--num);padding:0 7px}
+.loopCorner svg{width:13px}
+.loopRow,.loopCorner{position:sticky;left:0;z-index:2;background:#191e26;box-shadow:0 0 0 3px #0e1014}
+.loopCorner,.launchCol{position:sticky;top:0;z-index:3;box-shadow:0 0 0 3px #0e1014}
+.loopCorner{z-index:4;background:#0e1014}
+.launchCol{touch-action:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:3px 10px;overflow:hidden;background:linear-gradient(#292f3a,#202631);border:1px solid #363e4d}
+.launchCol b,.lTrack b,.clipLabel b{max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.launchCol b{font-size:clamp(13px,1.1vw,17px);color:#ebf0f8}
+.launchCol span{display:flex;align-items:center;color:#a1b2c7;font:12px var(--num);gap:5px}
+.launchCol svg{width:12px;height:12px;fill:currentColor}
+.launchCol.playing{border-color:#5aedcd;background:#153e39;box-shadow:0 0 0 3px #0e1014,inset 0 -3px #50dcc0}
+.launchCol.playing span,.launchCol.playing b{color:#76ffdf}
+.launchCol.queued{border-color:#ffcf70;background:#554229}
+.loopRow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(30px,17%));grid-template-rows:55% minmax(0,1fr);align-items:center;column-gap:4px;padding:3px 6px 3px 9px;border:1px solid #2d3542;border-left:3px solid var(--tone);--accent:var(--tone)}
+.loopRow button{height:100%;min-width:0;padding:0;gap:4px;max-height:38px}
+.lTrack i:empty{display:none}
+.lTrack{justify-content:flex-start;font-size:clamp(13px,1vw,16px);color:var(--tone)}
+.lMute,.lSolo,.lStop{background:#272e39;border:1px solid #384150;border-radius:5px;font:13px var(--num);color:#b7c6d6}
+.lStop svg{width:18px}
+.lMute.on{background:#7f3243;color:#ffd2d7;border-color:#e87b8f}
+.lSolo.on{background:#73552b;color:#ffe6a2;border-color:#dda64c}
+.loopRow.flow .lStop{color:var(--tone)}
+.lVolume{position:relative;grid-column:1/-1;height:100%;display:flex;align-items:center}
+.lVolume input{width:100%;height:100%;margin:0}
+.lVolume i{position:absolute;bottom:-1px;height:2px;left:0;right:0;transform-origin:left center;transform:scaleX(0);pointer-events:none;background:var(--tone)}
+.loopCell{--progress:0%;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);align-items:center;overflow:hidden;text-align:left;isolation:isolate;cursor:pointer;gap:clamp(3px,.6vh,9px);padding:clamp(5px,.82vh,13px) clamp(7px,.78vw,14px);color:var(--tone);background:#202830;background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 16%,#151b25),color-mix(in srgb,var(--tone) 7%,#10141c));border:1px solid color-mix(in srgb,var(--tone) 33%,#212730);touch-action:none;-webkit-touch-callout:none}
+.clipLabel{justify-content:space-between;gap:5px;min-width:0;z-index:1;pointer-events:none}
+.clipLabel b{font-size:clamp(13px,1.07vw,17px);letter-spacing:.1px}
+.clipLabel small{font:12px var(--num);opacity:.75}
+.loopCell canvas{position:relative;max-height:49px;pointer-events:none;opacity:.88;z-index:1}
+.loopCell.vacant{display:flex;align-items:center;justify-content:center;background:#13171e;color:#414958;border:1px dashed #2d3440}
+.loopCell.vacant svg{width:18px;height:18px}
+.loopCell.quiet{opacity:.43}
+.loopCell.on{background:color-mix(in srgb,var(--tone) 28%,#10151e);border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone),0 0 8px color-mix(in srgb,var(--tone) 20%,transparent)}
+.clipInk,.clipNeedle,.clipCue{position:absolute;pointer-events:none;display:none}
+.loopCell.on .clipInk{display:block;left:0;top:0;bottom:0;width:var(--progress);background:var(--tone);opacity:.28}
+.loopCell.on .clipNeedle{display:block;left:var(--progress);top:0;bottom:0;width:2px;background:white;box-shadow:0 0 9px #fff9;z-index:2}
+.loopCell.on .clipLabel{color:#fff}
+.loopCell.on .clipLabel:before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;flex:none}
+.loopCell.on .clipLabel b{flex:1}
+.loopCell.queued{border-color:#ffd879;box-shadow:inset 0 0 0 1px #ffd879}
+.loopCell.queued .clipCue{display:block;bottom:0;left:0;height:5px;right:0;background:repeating-linear-gradient(115deg,#f9ce73 0 7px,#7c5b32 7px 14px)}
+.loopCell.stopping{border-color:#ff8a92;box-shadow:inset 0 0 0 1px #ff8a92}
+.loopCell.stopping .clipCue{background:#ff8a92}
+.editing .loopCell{border-style:dashed}
+.editing .loopCell.vacant{background:#192129;color:#8ba5ba}
+.loopFoot #loopHint{font-size:clamp(12px,1vw,16px);color:#aab8ca;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 5px}
+.loopFoot #loopHint.queue{color:#ffce78}
+.loopGain{gap:9px;min-width:0;color:#d0dfed;white-space:nowrap}
+.loopGain input{width:clamp(87px,11vw,195px);height:31px}
+.loopGain output{color:var(--mint);font:13px var(--num);width:4ch}
+.loopFoot button{height:clamp(36px,4.6vh,46px)}
+#loopEdit{color:#c9b6ff}#loopEdit.on{background:#443660;color:#eaddff;border-color:#a78bfe}
+#liveRack{display:grid;grid-template-rows:auto repeat(2,minmax(132px,1fr));gap:10px}
+.liveRack .fxHead select,.liveRack .fxSwitch{height:40px}
+.liveRack .fxLine input{height:30px}
+.racktop{gap:5px;white-space:nowrap;justify-content:space-between}
+.racktop strong{letter-spacing:.65px}
+.racktop button{padding:0 9px;margin:0;height:34px;min-width:0}
+.fxNav{gap:4px;background:#13171e;border:1px solid #333d4b;border-radius:6px}
+.fxNav button{padding:0 4px;min-width:27px;color:#e0e7f3}
+.fxNav .ico{width:16px}
+.fxNav span{font:12px var(--num);letter-spacing:0;color:#e4ebf4}
+.racktop [data-fx-add]{color:var(--accent)}
+.fxHead [data-fx-del]{width:28px;height:30px;flex:none;color:#ff9fae;background:#3c2a33;padding:0}
+.fxEmpty{border:1px dashed #465061;background:#151a21;color:#a1b4c9;min-height:0}
+.processor .fxSwitch{min-width:52px;padding:0 4px}
+.clipScope{height:clamp(70px,11vh,120px);background:#101319;padding:9px;border-radius:7px;margin:8px 0}
+.clipSources,.clipTools,.clipMeta{gap:7px;flex-wrap:wrap}
+.clipSources>*,.clipTools>*,.clipMeta input{flex:1}
+.clipMeta b{font:13px var(--num);color:var(--mint)}
+.clipTools .danger{color:#ff939d}
+#clipBody:empty,#clipSource:empty,#clipMsg:empty{display:none}
+#clipSource p,#clipBody p{margin-top:8px}
+.clipParams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.clipParams label{font-size:13px}
+.clipParams output{color:#7cecd3;font:12px var(--num)}
+.clipParams select,.clipParams input{display:block;width:100%;height:37px;margin-top:3px}
+
+
+@media(max-width:1250px){
+ .actions{gap:4px}.actions .utility{padding-inline:9px}.levelPair{display:none}.top{gap:6px}
+ .loopHead button,.loopFoot button,.loopHead select{padding-inline:8px}
+ .loopRow{padding-left:6px}.racktop button{padding-inline:6px}.fxNav button{padding-inline:3px}
+}
+@media(max-width:1050px){
+ .brand small,#prefs span{display:none}.top .master{gap:0}.actions .utility{padding-inline:7px}
+ .loopRow{column-gap:3px;grid-template-columns:minmax(0,1fr) repeat(3,29px)}
+ #loopBoard{grid-template-columns:169px repeat(8,minmax(0,1fr))}
+ .loopHead{gap:6px}.loopBrand{flex:1 0 114px;padding:0}.loopQuant{margin:0}
+ .fxHead{gap:4px}.fxHead select{padding:4px}.racktop strong{font-size:12px}
+ .racktop{gap:3px}.fxNav{gap:1px}.fxNav span{font-size:11px}
+}
+@media(max-width:970px){
+ .actions .utility{padding-inline:8px}.actions #showMixer svg,.actions #showRemix svg{display:none}
+ .loopHead .loopFlex,.loopQuant{font-size:0;gap:0}
+ .clipLabel small,.loopGain svg{display:none}
+ .loopBrand{min-width:0;flex:1 1 auto}.loopBrand b{font-size:13px;letter-spacing:.3px}.beatClock{min-width:78px;padding-inline:7px}
+ .loopHead #setMenu svg{display:none}.loopRow{grid-template-columns:minmax(0,1fr) repeat(3,28px)}
+ #loopBoard{grid-template-columns:168px repeat(8,minmax(0,1fr))}
+}
+@media(max-width:865px){
+ .loopHead{flex-wrap:wrap}.loopBrand{flex:1 0 110px}.loopHead .loopFlex{display:none}
+ .loopHead button,.loopHead select{padding-inline:6px;font-size:12px}
+ .loopTempo{padding:0 5px;font-size:11px}.loopTempo input{font-size:14px}.loopHead .stopKey{gap:2px}
+ .launchCol,.loopCell{padding-inline:5px}.lTrack b,.clipLabel b{font-size:12px}
+ .actions .utility{padding-inline:6px;gap:4px}.actions #showLive svg{display:none}
+}
+@media(max-width:765px){
+ .loopFoot,.loopHead{flex-wrap:wrap}.loopFoot #loopHint{display:none}
+ .loopHead .loopBrand{flex:1 1 37%}
+ #console.loopView{min-height:620px}
+ #loopBoard{min-height:505px;min-width:800px}
+ .loopCell,.launchCol{touch-action:pan-x pan-y}
+ .loopHead .loopFlex{display:block}.loopHead .stopKey{min-width:69px}
+}
+@media(max-width:670px){
+ #console .top .brand strong,#console .top .brand small{display:none}
+ #console .brand svg{display:block;width:28px}.top .brand{gap:3px}
+ .top .actions{flex:1;justify-content:flex-end}
+ .actions .utility,#showLive{font-size:11px;padding-inline:6px;gap:2px}
+ .clipParams{grid-template-columns:1fr 1fr}.clipSources .soft,.clipTools .soft{font-size:13px;padding-inline:8px}
+ .loopHead{gap:4px}.loopHead .loopBrand{flex:1 0 110px}
+ .loopFoot{gap:4px}.loopFoot #loopUndo{display:none}
+ .loopFoot button,.loopGain{font-size:12px;padding-inline:6px;gap:4px}.loopGain input{width:73px}
+}
+@media(max-width:470px){
+ #console .top .brand,.actions #midi{display:none}
+ .top .actions{justify-content:space-between}
+ .loopGain output{display:none}.loopFoot .loopGain{padding:0}
+ .loopHead .loopBrand{flex:1 1 35%}
+ #setMenu{order:-1}.loopHead .loopBrand,.loopHead .beatClock,.loopHead .stopKey{order:-2}
+ .loopHead{padding-inline:6px}.loopHead .loopTempo{flex:1 1 66px;justify-content:center}
+ .loopHead .loopBrand{flex-basis:calc(100% - 205px)}
+ .loopHead select{max-width:107px}
+ .loopHead .loopFlex{display:none}
+}
+@media(max-height:740px){
+ .racktop button{height:29px}.racktop .fxNav button{height:27px}
+ .loopHead{padding-block:5px}
+ #loopBoard{--g:4px;grid-template-rows:42px repeat(8,minmax(0,1fr))}
+ .loopRow{padding-block:2px}.loopRow button{font-size:12px}
+ .loopCell{gap:3px;padding-block:4px}
+ #console.loopView{grid-template-rows:48px minmax(0,1fr) 35px}
+ #console.loopView #live{gap:6px}
+}
+@media(max-height:740px) and (min-width:901px){
+ .processor{padding:3px 7px;gap:1px}
+ .fxLine{gap:10px}.fxLine label>span,.fxLine output{font-size:11px}
+ .fxHead [data-fx-del]{height:26px}
+ .expandFX .rack{padding-block:3px}
+}
+@media(max-width:349px){.racktop strong{display:none}.loopHead{padding-inline:5px}}
+
