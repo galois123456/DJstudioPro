@@ -141,12 +141,12 @@ struct LiveGrid{
             auto &d=decks[follow];
             if(!d.audio)return false;
             speed=d.beats*d.speed;clock=(d.pos-d.offset)/d.size();
-            return d.play&&d.reverse>0;
+            return d.play&&!(heldBuses&(1<<follow))&&d.reverse>0;
         }
         if(follow==N){
-            if(box.mode!=1)return false;
+            if(box.mode!=1||(heldBuses&32))return false;
             clock=box.phase*.25;speed=box.bpm;
-            if(box.follow>=0){auto &d=decks[box.follow];speed=d.beats*d.speed;if(!d.play)return false;}
+            if(box.follow>=0){auto &d=decks[box.follow];speed=d.beats*d.speed;if(!d.play||(heldBuses&(1<<box.follow)))return false;}
         }
         return true;
     }

@@ -117,7 +117,7 @@ const ScoreKit=(()=>{
    const instrument=MidiKit.patches[p.patch];
    const out=['<?xml version="1.0" encoding="UTF-8"?>','<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">',
     '<score-partwise version="4.0"><work><work-title>'+esc(p.name)+'</work-title></work>',
-    '<identification><encoding><software>DJ Studio Pro v1.16</software></encoding></identification>',
+    '<identification><encoding><software>DJ Studio Pro v1.17</software></encoding></identification>',
     '<part-list><score-part id="P1"><part-name>'+instrument+'</part-name><score-instrument id="P1-I1"><instrument-name>'+instrument+'</instrument-name></score-instrument>',
     '<midi-instrument id="P1-I1"><midi-channel>'+(p.patch===5?10:1)+'</midi-channel><midi-program>'+[5,34,49,26,81,1][p.patch]+'</midi-program></midi-instrument></score-part></part-list><part id="P1">'];
    for(const m of measures){

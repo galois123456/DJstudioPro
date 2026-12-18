@@ -5,6 +5,7 @@ class EngineBridge {
     this.e.setup(rate);this.song=new SongDSP(rate);this.piano=new PianoSynth(rate,post);this.desk=false;this.micLive=false;this.take=null;
     this.start=Math.ceil(this.e.heap()/65536)*65536;
     this.blocks=[];this.fxTypes=new Uint8Array(45); this.post=post; this.rate=rate;
+    this.held=0;this.heldPads=0;this.parked=false;
     this.route=0; this.wait=0; this.recording=false;
     this.updateViews();
   }
@@ -37,7 +38,10 @@ class EngineBridge {
         this.place(40+c.id,c.data.byteLength);
       }
     }catch(err){this.blocks=prior;throw err}
-    if(m.reset)e.liveEvent(3,0,0,0);
+    if(m.reset){
+      e.liveEvent(3,0,0,0);
+      if(this.held&16)this.setHold(this.held&~16,this.heldPads,this.parked)
+    }
     for(const c of m.clips){
       if(!c.data){e.liveClip(c.id,0,0,0,0,0);continue}
       const p=this.blocks[40+c.id].pos;
@@ -86,7 +90,81 @@ class EngineBridge {
     t.left-=n;
     if(t.left<=0){this.finishTake();this.song.command('pause')}
   }
+  // A stopped transport stays resident. The clock is parked before the next
+  // audio block, so a global resume preserves phase, FX buffers and sync.
+  // A local play button can instead release just that source.
+  setHold(mask,pads,park){
+    this.held=mask;this.heldPads=pads|0;
+    this.parked=!!(park&&(mask||pads));
+    this.e.eventDJ(0,63,mask,pads>>>0);
+    this.wait=0;
+  }
+  transport(stop){
+    if(!stop){this.setHold(0,0,false);return}
+    const mask=this.e.getPerf(43)|(this.song.playing||this.take?64:0)|
+      (this.piano.rolling||this.piano.voices.length?128:0)|(this.audition?.playing?256:0);
+    this.setHold(mask,this.e.getPerf(44),true)
+  }
+  localControl(m){
+    const e=this.e;
+    let mask=this.held,pads=this.heldPads,starting=false,consumed=false;
+    if(m.kind==='ctrl'&&m.id>=0&&m.id<4){
+      const bit=1<<m.id;
+      starting=[0,3,5,14,48].includes(m.c);
+      if(m.c===0&&(mask&bit)&&e.readDJ(m.id,1))consumed=true;
+      if(starting||m.c===30||m.c===49)mask&=~bit
+    }else if(m.kind==='live'){
+      starting=m.c===0||m.c===1;
+      if(starting&&(mask&16))e.liveEvent(3,0,0,0);
+      if(starting||m.c===3)mask&=~16
+    }else if(m.kind==='perf'){
+      if(m.c===16||m.c===18){mask&=~32;starting=true}
+      if(m.c===17)mask&=~32;
+      if(m.c===0||m.c===24||m.c===26){pads&=~(1<<m.id);starting=true}
+      if(m.c===2)pads&=~(1<<m.id);
+      if(m.c===7)pads=0
+    }else if(m.kind==='song'){
+      starting=m.op==='play'||m.op==='take';
+      if(starting||m.op==='pause'||m.op==='stop')mask&=~64
+    }else if(m.kind==='piano'){
+      starting=m.op==='play'||m.op==='on';
+      if(m.op==='on'&&(mask&128))this.piano.command({op:'pause'});
+      if(starting||m.op==='stop'||m.op==='pause')mask&=~128
+    }else if(m.kind==='audition'){
+      starting=!!m.media;mask&=~256
+    }else if(m.kind==='rec'&&m.on)starting=true;
+    if(mask!==this.held||pads!==this.heldPads||starting)this.setHold(mask,pads,this.parked&&!starting);
+    return consumed
+  }
+  report(){
+    const e=this.e,mask=this.held;
+    const data=new Float64Array(4*17);
+    for(let i=0;i<4;i++)if(this.blocks[i]){
+      for(let j=0;j<17;j++)data[i*17+j]=e.readDJ(i,j);
+      if(mask&(1<<i))data[i*17+1]=data[i*17+14]=0;
+      if(this.parked)data[i*17+15]=data[i*17+16]=0
+    }
+    const performance=new Int32Array(11+32);
+    for(let j=0;j<performance.length;j++)performance[j]=e.getPerf(j);
+    performance[8]&=~(this.heldPads&65535);performance[9]&=~(this.heldPads>>>16);
+    if(mask&32){performance[0]=performance[10]=0;performance[1]=-1}
+    const live=new Float64Array(40);
+    for(let j=0;j<live.length;j++)live[j]=e.readLive(j);
+    if(mask&16){
+      live[0]=live[6]=0;live[3]=live[4]=live[7]=-1;
+      for(let j=8;j<40;j+=4){live[j]=-1;live[j+1]=-2;live[j+3]=0}
+    }
+    const desk=this.desk?Float32Array.from({length:15},(_,i)=>this.parked?0:e.deskRead(i)):null;
+    const song=this.song.song?this.song.state():null,piano=this.piano.state();
+    if(song&&(mask&64)){song.playing=false;song.levels.fill(0)}
+    if(mask&128){piano.play=false;piano.held=true}
+    const preview=this.audition?{key:this.previewKey,t:this.audition.pos/this.rate,playing:this.audition.playing,held:!!(mask&256)}:null;
+    const held=!!(mask||this.heldPads);
+    this.post({kind:'state',held,parked:this.parked,desk,preview,piano,data,performance,live,song},[data.buffer,performance.buffer,live.buffer])
+  }
   message(m){
+    if(m.kind==='transport'){this.transport(m.stop);return}
+    if((this.held||this.heldPads)&&this.localControl(m))return;
     let e=this.e;
     switch(m.kind){
     case 'piano':this.piano.command(m);this.wait=0;break;
@@ -96,6 +174,14 @@ class EngineBridge {
          if(i===10&&k===16)this.micLive=!!v;
          e.deskSet(i,k,v);
       }
+      this.wait=0;break;
+    case 'audition':
+      if(m.media){
+        this.audition=new SongDSP(this.rate);
+        this.audition.update(m.project,[m.media]);
+        this.audition.command('seek',m.offset||0);this.audition.command('play');
+        this.previewKey=m.key
+      }else this.audition=null;
       this.wait=0;break;
     case 'song':
       if(m.op==='update')this.song.update(m.project,m.added);
@@ -122,6 +208,7 @@ class EngineBridge {
           const p=this.place(id+4,m.pcm.byteLength);
           new Int16Array(e.memory.buffer,p,m.pcm.length).set(m.pcm);
           e.padLoad(id,p,m.pcm.length/2,m.sr);
+          if(this.heldPads&(1<<id))this.setHold(this.held,this.heldPads&~(1<<id),this.parked);
           for(const [c,a,b] of m.settings)e.performance(id,c,a,b);
         }else if(m.kind==='readPcm'){
           const block=this.blocks[id];
@@ -145,6 +232,7 @@ class EngineBridge {
         const p=this.place(m.id,m.pcm.byteLength);
         new Int16Array(e.memory.buffer,p,m.pcm.length).set(m.pcm);
         delete this.blocks[36+m.id];e.loadTrack(m.id,p,m.pcm.length>>1,m.sr,m.bpm,m.offset);
+        if(this.held)this.setHold((this.held&~63)|(this.held&e.getPerf(43)),this.heldPads,this.parked);
         for(let cmd of m.params)e.eventDJ(m.id,...cmd,0,0);
         this.post({kind:'loaded',id:m.id});this.wait=0;
       }catch(err){this.post({kind:'failed',id:m.id,error:err.message})}break;
@@ -164,12 +252,19 @@ class EngineBridge {
   }
   process(out,ins){
     const n=out[0].length,e=this.e,v=this.views;
-    if(this.take)this.capture(ins,n);
+    if(this.parked){
+       for(let i=0;i<out.length;i++)out[i].fill(0);
+       this.wait-=n;
+       if(this.wait<=0){this.wait=this.rate/12;this.report()}
+       return
+    }
+    if(this.take&&!(this.held&64))this.capture(ins,n);
     if(this.micLive&&this.desk&&ins?.[0]){
        v[6].set(ins[0]);v[7].set(ins[1]||ins[0]);
     }
-    if(this.piano.rolling||this.piano.voices.length)this.piano.block(v[8],v[9],n);
-    if(this.song.song)this.song.block(v[4],v[5],n);
+    if(!(this.held&128)&&(this.piano.rolling||this.piano.voices.length))this.piano.block(v[8],v[9],n);
+    if(this.audition&&!(this.held&256))this.audition.block(v[4],v[5],n,false);
+    else if(this.song.song&&!(this.held&64))this.song.block(v[4],v[5],n);
     e.render(n);
     if(this.route===1){
       for(let j=0;j<n;j++){
@@ -195,14 +290,7 @@ class EngineBridge {
     this.wait-=n;
     if(this.wait<=0){
       this.wait=this.rate/35;
-      const data=new Float64Array(4*17);
-      for(let i=0;i<4;i++)if(this.blocks[i])for(let j=0;j<17;j++)data[i*17+j]=e.readDJ(i,j);
-      const performance=new Int32Array(11);
-      for(let j=0;j<11;j++)performance[j]=e.getPerf(j);
-      const live=new Float64Array(40);
-      for(let j=0;j<live.length;j++)live[j]=e.readLive(j);
-      const desk=this.desk?Float32Array.from({length:15},(_,i)=>e.deskRead(i)):null;
-      this.post({kind:'state',desk,piano:this.piano.state(),data,performance,live,song:this.song.song?this.song.state():null},[data.buffer,performance.buffer,live.buffer]);
+      this.report()
     }
   }
 }

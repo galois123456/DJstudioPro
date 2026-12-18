@@ -1,5 +1,5 @@
 'use strict';
-// DJ Studio Pro v1.16. Commands cross the same bridge as deck playback and recording.
+// DJ Studio Pro v1.17. Commands cross the same bridge as deck playback and recording.
 const Remix=(()=>{
 const root=$('#remix'),toggle=$('#showRemix'),letters='ABCD',tabs=['샘플러','드럼 머신','AI 음원 분리'];
 const label=['보컬','드럼','베이스','나머지 악기'],stemID=['Vocals','Drums','Bass','Other'];
@@ -141,7 +141,7 @@ function open(){
  paint()
 }
 function close(){
- cancelPointers();opened=false;Windows.shell('Remix').classList.remove('remixing');marked(toggle,false);
+ padScreen=null;cancelPointers();opened=false;Windows.shell('Remix').classList.remove('remixing');marked(toggle,false);
  root.replaceChildren()
 }
 
@@ -187,6 +187,75 @@ function drawWave(c,buf,from=0,to=1,color='#55eace'){
  }
  for(const t of [from,to]){ctx.fillStyle='#f6ffff';ctx.fillRect(t*(w-3),0,3,h)}
 }
+// The playhead reads actual source sample frames reported by the audio engine.
+let padScreen=null;
+const decoding=new Set();
+function bindDrop(el,index){
+ const hasFiles=e=>Array.from(e.dataTransfer?.types||[]).includes('Files')||e.dataTransfer?.files?.length;
+ const over=e=>{
+    if(!hasFiles(e))return;
+    e.preventDefault();e.stopPropagation();el.classList.add('fileOver');
+    e.dataTransfer.dropEffect='copy'
+ };
+ el.ondragenter=el.ondragover=over;
+ el.ondragleave=e=>{if(!e.relatedTarget||!el.contains(e.relatedTarget))el.classList.remove('fileOver')};
+ el.ondrop=async e=>{
+    e.preventDefault();e.stopPropagation();el.classList.remove('fileOver');
+    const files=Array.from(e.dataTransfer?.files||[]);if(!files.length)return;
+    if(files.length!==1){toast('한 패드에는 파일을 하나씩 놓아 주세요.');return}
+    const i=index();
+    if((i>>4)===bank){selected=i%16;paintPads()}
+    await sampleFile(i,files[0])
+ }
+}
+function padCursor(){
+ const a=padScreen;if(!a||!a.area.isConnected||a.id!==padIndex())return;
+ const raw=perfState[11+a.id],p=slots[a.id],n=p.pcm.length/2;
+ const pos=clamp(raw==null||raw<0?p.from:raw/n,p.from,p.to);
+ const active=!!(perfState[8+bank]&(1<<selected));
+ if(a.last!==pos){
+   a.pos=a.last=pos;
+   a.area.style.setProperty('--needle',(100*pos)+'%');
+   txt(a.clock,(pos*n/p.sr).toFixed(3)+'s');
+   a.play.setAttribute('aria-valuenow',(pos*n/p.sr).toFixed(3))
+ }
+ if(a.live!==active){
+   a.live=active;a.area.classList.toggle('running',active);marked(a.preview,active);
+ }
+}
+function bindWave(area,i,p,change){
+ const go=x=>{wake();cmd(26,Math.min(Math.round(p.to*p.pcm.length/2)-1,Math.floor(clamp(x,p.from,p.to)*p.pcm.length/2)),1,i)};
+ const play=$('.padSeek',area),dur=p.pcm.length/2/p.sr;
+ const screen=padScreen={area,id:i,play,pos:p.from,clock:$('#padClock'),preview:$('#padAudition')};
+ const fraction=e=>{const r=area.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)};
+ gesture(play,e=>{
+   const move=v=>go(fraction(v));move(e);return {move}
+ });
+ play.onkeydown=e=>{
+   if(!['Home','End','ArrowRight','ArrowLeft','Enter','Space'].includes(e.code))return;
+   e.preventDefault();e.stopPropagation();
+   const step=(e.shiftKey?.001:.01)/dur;
+   go(e.code==='Home'?p.from:e.code==='End'?p.to:e.code==='ArrowLeft'?screen.pos-step:e.code==='ArrowRight'?screen.pos+step:screen.pos)
+ };
+ for(const key of ['from','to']){
+   const handle=$('[data-trim="'+key+'"]',area);
+   gesture(handle,e=>{
+     const start=p[key],x=fraction(e);handle.classList.add('dragging');
+     return {move:v=>change(key,start+fraction(v)-x),end:()=>handle.classList.remove('dragging')}
+   });
+   handle.onkeydown=e=>{
+     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.code))return;
+     e.preventDefault();e.stopPropagation();
+     change(key,e.code==='Home'?0:e.code==='End'?1:p[key]+(e.code==='ArrowLeft'?-1:1)*(e.shiftKey?.001:.01)/dur)
+   }
+ }
+ on('padAudition',()=>go(p.from));
+ on('setPadIn',()=>change('from',screen.pos));
+ on('setPadOut',()=>change('to',screen.pos));
+ on('fullPad',()=>{change('from',0);change('to',1)});
+ padCursor()
+}
+
 function displaySampler(){
  const body=$('#rBody');body.className='rxPage sampling';
  body.innerHTML=`<div class="rxCard samplerL">
@@ -194,11 +263,13 @@ function displaySampler(){
  ${sliderUI('sampleLevel','패드 볼륨',0,1,.01,rhythm.samples,pct(rhythm.samples))}
  ${button('padSilence','패드 정지')}</div>
  <div class="pGrid">${Array.from({length:16},(_,k)=>`<button type="button" class="rPad" style="--tone:${pads[k%8]}" data-map="r.pad${k}" data-rpad="${k}"><span></span><strong></strong><small></small></button>`).join('')}</div>
- <div class="rLine"><span class="note">1–8 · Shift + 1–8</span><i class="grow"></i>${button('savePads','뱅크 저장')}${button('loadPads','불러오기')}</div></div><div class="rxCard editor" id="padEdit"></div>`;
+ <div class="rLine"><span class="note">패드 또는 편집기에 파일 놓기 · 1–8 / ⇧1–8</span><i class="grow"></i>${button('savePads','뱅크 저장')}${button('loadPads','불러오기')}</div></div><div class="rxCard editor" id="padEdit"></div>`;
+ bindDrop($('#padEdit'),padIndex);
  on('bankA',()=>{bank=0;padRefresh();paintPads()});on('bankB',()=>{bank=1;padRefresh();paintPads()});
  on('padSilence',()=>cmd(7));range('sampleLevel',v=>{rhythm.samples=v;updateBeat();save();return pct(v)});
  for(const b of $$('.rPad',root)){
    const j=+b.dataset.rpad;
+   bindDrop(b,()=>16*bank+j);
    const hit=()=>{selected=j;const release=playPad(padIndex());paintPads();return release};
    gesture(b,()=>({end:hit()}));
    b.onclick=e=>{if(!e.detail&&!e.pointerType){const up=hit();setTimeout(up,190)}}
@@ -222,7 +293,7 @@ function padLabels(){
    const j=+b.dataset.rpad,p=slots[16*bank+j];
    b.classList.toggle('selected',j===selected);
    txt($('span',b),letters[bank]+String(j+1).padStart(2,'0'));txt($('strong',b),p.name);
-   txt($('small',b),['ONE SHOT','GATE','LOOP'][p.mode]);
+   txt($('small',b),decoding.has(16*bank+j)?'준비 중…':['ONE SHOT','GATE','LOOP'][p.mode]);
    b.title=p.name+' · '+(p.pcm.length/(p.sr*2)).toFixed(2)+'초'
  }
 }
@@ -234,7 +305,10 @@ async function putSample(i,p){
 }
 async function sampleFile(i,file){
  if(!file)return;
+ if(decoding.has(i)||busyPads.has(i)){toast('해당 패드가 음원을 준비하고 있습니다.');return}
+ decoding.add(i);if(opened&&tab===0)padLabels();
  try{
+   if(!file.size)throw Error('빈 파일입니다.');
    await wake();
    if(file.size>120*1024*1024)throw Error('120 MB 이내의 파일을 선택하세요.');
    const a=await audio.decodeAudioData(await file.arrayBuffer());
@@ -243,7 +317,9 @@ async function sampleFile(i,file){
    for(let j=0;j<pcm.length/2;j++){pcm[2*j]=clamp(l[j]*32767,-32768,32767);pcm[2*j+1]=clamp(r[j]*32767,-32768,32767)}
    await putSample(i,{pcm,sr:a.sampleRate,name:file.name.replace(/\.[^.]*$/,'')});
    if(a.duration>30)toast('앞 30초만 가져왔습니다. 다른 구간은 덱에서 루프로 지정하세요.')
- }catch(e){toast(e.name==='EncodingError'?'이 음원은 읽을 수 없습니다.':e.message)}
+   return true
+ }catch(e){toast(e.name==='EncodingError'?'이 음원은 읽을 수 없습니다.':e.message);return false}
+ finally{decoding.delete(i);if(opened&&tab===0)padLabels()}
 }
 function paintPads(){
  if(!opened||tab!==0)return;
@@ -253,7 +329,17 @@ function paintPads(){
  const secs=t=>(t*dur).toFixed(3)+'s';
  root.innerHTML=`<div class="rLine"><b class="code">${k}</b><input id="padName" aria-label="패드 이름" maxlength="60" value="${sanitize(p.name)}">
  ${button('padFile','파일')}${button('padCapture','덱 루프')}<input type="file" id="sampleFile" hidden accept="audio/*,.wav,.mp3,.flac"></div>
- <div class="padScope"><canvas id="padWave"></canvas></div>
+ <div class="padScope" title="파일을 놓거나 파형을 눌러 그 위치부터 듣기">
+  <canvas id="padWave"></canvas><div class="padSeek" tabindex="0" role="slider" aria-label="샘플 재생 위치"></div>
+  <i class="padNeedle"></i>
+  <b class="padEdge" role="slider" aria-label="파형 시작점" tabindex="0" data-trim="from">IN</b>
+  <b class="padEdge" role="slider" aria-label="파형 끝점" tabindex="0" data-trim="to">OUT</b>
+ </div>
+ <div class="padTimeBar">
+  <button class="rxBtn" id="padAudition" title="시작부터 다시 재생" aria-label="구간 재생">${icon('play')}</button>
+  <output id="padClock">0.000s</output><span> / ${secs(1)}</span><i class="grow"></i>
+  ${button('setPadIn','시작 지정')+button('setPadOut','끝 지정')+button('fullPad','전체')}
+ </div>
  <div class="pSettings">
  ${sliderUI('pFrom','시작',0,1,.0001,p.from,secs(p.from))}${sliderUI('pTo','끝',0,1,.0001,p.to,secs(p.to))}
  ${sliderUI('pGain','볼륨',0,1.5,.01,p.gain,pct(p.gain))}${sliderUI('pPan','팬',-1,1,.01,p.pan,sval(Math.round(100*p.pan)))}
@@ -263,11 +349,22 @@ function paintPads(){
  <label>소리 끊기 그룹<select id="pChoke">${[0,1,2,3,4].map(x=>opt(x,x?'그룹 '+x:'없음',x===p.choke)).join('')}</select></label>
  </div>
  <div class="rLine"><span class="note" id="sampleTime"></span><i class="grow"></i>${button('cutStop','정지')}${button('pReset','기본음 복원')}</div>`;
- const draw=()=>{drawWave($('#padWave'),p.pcm,p.from,p.to,pads[selected%8]);txt($('#sampleTime'),p.sync?p.sync+'박 · '+fmt(liveTempo())+' BPM':secs(p.to-p.from)+' · '+p.sr/1000+' kHz')};
+ const area=$('.padScope',root);
+ const draw=()=>{
+   drawWave($('#padWave'),p.pcm,p.from,p.to,pads[selected%8]);
+   for(const key of ['from','to']){
+     const handle=$('[data-trim="'+key+'"]',area);
+     area.style.setProperty('--'+key,p[key]*100+'%');
+     handle.setAttribute('aria-valuemin',0);handle.setAttribute('aria-valuemax',dur);
+     handle.setAttribute('aria-valuenow',(p[key]*dur).toFixed(3));
+     const name=key==='from'?'pFrom':'pTo';$('#'+name).value=p[key];txt($('#'+name+'Val'),secs(p[key]))
+   }
+   const play=$('.padSeek',area);play.setAttribute('aria-valuemin',p.from*dur);play.setAttribute('aria-valuemax',p.to*dur);
+   padCursor();txt($('#sampleTime'),p.sync?p.sync+'박 · '+fmt(liveTempo())+' BPM':secs(p.to-p.from)+' · '+p.sr/1000+' kHz')};
  const apply=()=>{for(let [c,a,b] of settings(p))cmd(c,a,b,i);$('#pTune').disabled=!!p.sync;
    txt($('#pTuneVal'),p.sync?'박자 우선':sval(p.pitch)+' 반음');padLabels();PerformancePads.refresh()};
  $('#padName').onchange=e=>{p.name=e.target.value.trim()||names[i%16];e.target.value=p.name;padLabels();padRefresh()};
- on('padFile',()=>$('#sampleFile').click());
+ on('padFile',()=>{const input=$('#sampleFile');input.value='';input.click()});
  $('#sampleFile').onchange=e=>sampleFile(i,e.target.files[0]);
  on('padCapture',async()=>{
    const d=current();
@@ -276,13 +373,17 @@ function paintPads(){
    if(end-start>30*d.sr){toast('루프를 30초 이내로 줄여주세요.');return}
    try{const pcm=await getAudio(d,start,end);await putSample(i,{pcm,sr:d.sr,name:lettr(d.i)+' · '+d.name,mode:2})}catch(e){notifyError(e)}
  });
+ const trim=(key,value)=>{
+    const sep=Math.min(.5,.004/dur);
+    p[key]=key==='from'?clamp(value,0,p.to-sep):clamp(value,p.from+sep,1);
+    const frames=p.pcm.length/2;cmd(6,Math.floor(p.from*frames),Math.round(p.to*frames),i);
+    draw();PerformancePads.refresh()
+ };
+ bindWave(area,i,p,trim);
  for(const [n,key] of [['pGain','gain'],['pPan','pan'],['pTune','pitch'],['pFrom','from'],['pTo','to']]){
    range(n,v=>{
-     const sep=Math.min(.5,.004/dur);
-     if(key==='from')v=Math.min(v,p.to-sep);
-     if(key==='to')v=Math.max(v,p.from+sep);
+     if(key==='from'||key==='to'){trim(key,v);return}
      p[key]=v;$('#'+n).value=v;apply();
-     if(key==='from'||key==='to'){draw();return secs(v)}
      return key==='pan'?sval(Math.round(v*100)):key==='pitch'?sval(v)+' 반음':pct(v)
    });
  }
@@ -664,6 +765,7 @@ function frame(){
    $('#loadFour').disabled=!!job||!d.track||d.loading||!d.ready;
  }
  if(tab===0){
+   padCursor();
    for(const b of $$('.rPad',root))b.classList.toggle('live',!!(perfState[8+bank]&(1<<+b.dataset.rpad)));
  }else if(tab===1){
    const button=$('#beatRun');txt(button,run===2?'예약 취소':run?'■ 정지':'▶ 재생');marked(button,run);
@@ -698,7 +800,10 @@ function mapName(k){return k.startsWith('side')?PerformancePads.label(k):k==='be
 function midi(k,v){
  if(k.startsWith('side'))return PerformancePads.midi(k,v);
  init();
- if(k==='beat')startDrum();else if(k.startsWith('pad'))return playPad(bank*16+ +k.slice(3),v);
+ if(k==='beat')startDrum();else if(k.startsWith('pad')){
+   const j=+k.slice(3);if(opened&&tab===0&&j!==selected){selected=j;paintPads()}
+   return playPad(bank*16+j,v)
+ }
  else if(k.startsWith('hit'))cmd(18,v,0,+k.slice(3));else if(k.startsWith('pt'))selectPat(+k.slice(2))
 }
 function updateSlot(i,patch){

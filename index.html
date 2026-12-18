@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111318">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DJ Studio Pro">
-<title>DJ Studio Pro · v1.16</title>
+<title>DJ Studio Pro · v1.17</title>
 <link rel="apple-touch-icon" href="./icon.png"><link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./studio.css">
 <link rel="stylesheet" href="./remix.css">
@@ -16,11 +16,16 @@
 <link rel="stylesheet" href="./piano.css">
 <link rel="stylesheet" href="./score.css">
 <link rel="stylesheet" href="./performance.css">
+<link rel="stylesheet" href="./session.css">
 </head>
 <body>
 <main id="console">
   <header class="top">
-    <div class="brand"><svg viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M4 13v6m7-12v18m7-22v26m7-19v12m7-15v18m6-12v6"/></svg><strong>DJ Studio <b>PRO</b></strong><small>v1.16</small></div>
+    <div class="brand"><svg viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M4 13v6m7-12v18m7-22v26m7-19v12m7-15v18m6-12v6"/></svg><strong>DJ Studio <b>PRO</b></strong><small>v1.17</small></div>
+    <div id="masterTransport" class="mainTransport" role="group" aria-label="마스터 재생 제어">
+      <button id="masterStop" data-master="stop" data-icon="stop" title="마스터 정지 · 모든 재생 위치 기억"></button>
+      <button id="masterPlay" data-master="play" data-icon="play" title="마스터 재생 · 멈춰 둔 소리 이어 듣기" disabled></button>
+    </div>
     <div class="master"><button id="mute" title="마스터 음소거" data-icon="volume"></button><input id="master" aria-label="마스터 볼륨" type="range" min="0" max="1.25" step=".005" value=".75"><div class="levelPair"><div class="level" id="vuL"></div><div class="level" id="vuR"></div></div></div>
     <nav id="modes" aria-label="작업 화면">
       <button class="utility" id="showDeck" title="덱" data-icon="deck"><span>덱</span></button>
@@ -72,6 +77,8 @@
 <script src="./remix.js"></script>
 <script src="./live-kit.js"></script>
 <script src="./live.js"></script>
+<script src="./region-dsp.js"></script>
+<script src="./region-editor.js"></script>
 <script src="./arrange-core.js"></script>
 <script src="./track-files.js"></script>
 <script src="./arrange.js"></script>

@@ -97,20 +97,21 @@ function makeTrackFiles(){
     v.setUint32(12,central.reduce((n,c)=>n+c.length,0),true);v.setUint32(16,offset,true);
     return new Blob([...chunks,...central,end],{type:'application/zip'})
  }
- function render(p,bank,mode,row,rate=48000,progress=()=>{}){
-    const batch=mode==='native'||mode==='stems',all=active(p);
+ function render(p,bank,mode,row,rate=48000,progress=()=>{},selection=null){
+    const batch=mode==='native'||mode==='stems',all=active(p).filter(i=>!selection||selection.includes(i));
+    const projectName=clean(p.name)+(selection?'_Selected':'');
     const rows=batch?all:[mode==='mix'?-1:row];
     if(!all.length||!batch&&mode!=='mix'&&!all.includes(row))throw Error('비어 있지 않은 트랙을 선택하세요.');
     const files=[],frames=Math.round(rate*Math.max(...p.clips.map(c=>c.t+c.len)));
     for(const [j,i] of rows.entries()){
        const mix=i===-1,isMidi=!mix&&(mode==='midi'||mode==='native'&&p.tracks[i].kind==='midi');
-       const name=(mix?clean(p.name)+'_Mix':tag(p.tracks[i],i))+(isMidi?'.mid':'.wav');
+       const name=(mix?projectName+'_Mix':tag(p.tracks[i],i))+(isMidi?'.mid':'.wav');
        const out=file(name,batch);
        progress(j/rows.length,name);
        if(isMidi){out.push(midi(p,i,bank));progress((j+1)/rows.length,name)}
        else{
-          const tracks=mix?p.tracks:p.tracks.map(t=>({...t,mute:false,solo:false}));
-          const clips=mix?p.clips:regions(p,i);
+          const tracks=p.tracks.map((t,k)=>mix&&(!selection||all.includes(k))?t:{...t,mute:false,solo:false});
+          const clips=mix?p.clips.filter(c=>all.includes(c.row)):regions(p,i);
           const dsp=new SongDSP(rate);
           dsp.update({...p,tracks,clips,click:false,cycle:false},Array.from(new Set(clips.map(c=>bank.get(c.src)))));
           dsp.command('play');out.push(pcmHeader(frames,rate));
@@ -132,16 +133,16 @@ function makeTrackFiles(){
        }
        files.push(out.finish())
     }
-    return batch?{name:clean(p.name)+(mode==='native'?'_Tracks':'_Stems')+'.zip',blob:archive(files)}:{name:files[0].name,blob:files[0].blob}
+    return batch?{name:projectName+(mode==='native'?'_Tracks':'_Stems')+'.zip',blob:archive(files)}:{name:files[0].name,blob:files[0].blob}
  }
  return {render,active,visible,regions,midi,clean}
 }
 const TrackFiles=makeTrackFiles();
 function trackFileWorker(){
- self.onmessage=({data:{project,media,mode,row}})=>{
+ self.onmessage=({data:{project,media,mode,row,selection}})=>{
     try{
        const bank=new Map(media.map(m=>[m.id,m]));
-       const result=makeTrackFiles().render(project,bank,mode,row,48000,(progress,label)=>self.postMessage({progress,label}));
+       const result=makeTrackFiles().render(project,bank,mode,row,48000,(progress,label)=>self.postMessage({progress,label}),selection);
        self.postMessage(result)
     }catch(e){self.postMessage({error:e.message||'파일을 만들지 못했습니다. 기기의 여유 공간을 확인하세요.'})}
  }

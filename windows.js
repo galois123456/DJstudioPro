@@ -65,7 +65,7 @@ const Windows=(()=>{
     const win=window.open('','_blank','popup=yes,resizable=yes,scrollbars=yes,width=1240,height=820');
     if(!win||win.closed){const m=$('#winFail');if(m)txt(m,'추가 창을 열 수 없습니다. 이 사이트의 팝업을 허용하세요.');return}
     if(dialog.open)dialog.close();cancelPointers();
-    const doc=win.document;doc.documentElement.lang='ko';doc.title=titles[k]+' · DJ Studio Pro v1.16';
+    const doc=win.document;doc.documentElement.lang='ko';doc.title=titles[k]+' · DJ Studio Pro v1.17';
     for(const l of document.querySelectorAll('link[rel="stylesheet"]')){
        const c=doc.createElement('link');c.rel='stylesheet';c.href=l.href;doc.head.append(c)
     }

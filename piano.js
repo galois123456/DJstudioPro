@@ -8,6 +8,7 @@ const Piano=(()=>{
  let opened=false,dirty=false,ctx,p,display,grid,keys,head,parts,vel,seekLine,board,host;
  let undo=[],redo=[],sel=new Set(),clipboard=[],step=.25,scale=1,bw=60,rh=20,rows=128;
  let qPart='both',qAmount=100;const qLabels={both:'시작과 길이',start:'시작만',length:'길이만'};
+ let full=false,largeHeight=28,details=false;
  let sheet;let state={play:false,beat:0,rec:false},click=false,loop=true,listen=false,arm=false,tool='pen',multi=false,job=null,recorded=[],lastTouch=0,hasDemo=false;
  const held=new Map(),pressed=new Map();
  const letters=['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','KeyH','KeyU','KeyJ','KeyK','KeyO','KeyL','KeyP','Semicolon'];
@@ -33,7 +34,7 @@ const Piano=(()=>{
     b.push(p);p=a.pop();sel.clear();dirty=true;publish();paint()
  }
  function stop(){if(opened){send('stop');releaseAll();state.play=false;state.beat=0}}
- function hidden(){if(opened){stop();listen=false;status()}}
+ function hidden(){if(opened){if(state.held&&!arm)releaseAll();else stop();listen=false;status()}}
  function play(){
    wake();if(arm){stop();return}
    if(state.play){send('pause');state.play=false}
@@ -93,6 +94,8 @@ const Piano=(()=>{
     host=document.createElement('section');host.id='pianoRoll';
     host.innerHTML=`<div class="pnTransport">
         ${btn('pnBack','멀티트랙으로','left','멀티트랙')}
+        ${btn('pnFull','편집기 전체화면','expand','전체화면')}
+        <div class="mainTransport inEditor"><button data-master="stop" title="마스터 정지" aria-label="마스터 정지">${icon('stop')}</button><button data-master="play" title="마스터 이어서 재생" aria-label="마스터 이어서 재생">${icon('play')}</button></div>
         <input id="pnName" maxlength="60" aria-label="MIDI 이름">
         <div class="pnGroup">${btn('pnHome','처음으로','begin')+btn('pnPlay','피아노 롤 재생','play')+btn('pnStop','피아노 롤 정지','stop')+btn('pnRec','연주 녹음','','●')+btn('pnLoop','피아노 롤 반복','loop')+btn('pnMetro','피아노 롤 메트로놈','metro')}</div>
         <b id="pnTime">001.1.1</b>
@@ -102,6 +105,12 @@ const Piano=(()=>{
       </div>
       <div class="pnActions">
         <div class="pnGroup scTabs">${btn('RollView','피아노 롤 보기','piano','피아노 롤')+btn('SheetView','악보 보기','notation','악보')}</div>
+        <div class="pnGroup editSize">
+         <select class="pnOnly" id="pnHeight" aria-label="피아노 롤 한 칸 높이" title="한 칸 높이">
+           ${options([20,24,28,32,36,40].map(n=>[n,'칸 '+n+'px']),largeHeight)}
+         </select>
+         ${btn('pnDetails','하단 음표 편집 도구','','세부 편집')}
+        </div>
         <select aria-label="가상 악기" id="pnVoice">${options(M.patches.map((v,i)=>[i,v]),0)}</select>
         <div class="pnGroup pnOnly">${btn('pnPen','그리기와 이동','pencil')+btn('pnSelect','영역 선택','','선택')+btn('pnHand','화면 이동','hand')}</div>
         <div class="pnGroup">${btn('pnUndo','실행 취소','undo')+btn('pnRedo','다시 실행','redo')+btn('pnDup','선택 음표 복제','copy')+btn('pnDel','선택 음표 삭제','del')}</div>
@@ -142,6 +151,10 @@ const Piano=(()=>{
     });
     board=q('#pnBoard');display=q('#pnCanvas');grid=q('#pnGrid');parts=q('#pnNotes');keys=q('#pnKeys');head=q('#pnRuler');vel=q('#pnVelocity');seekLine=q('#pnLine');
     const on=(id,fn)=>q('#pn'+id).onclick=fn;
+    MasterTransport.bind(q('.mainTransport'));
+    on('Full',()=>setFull(!full));
+    on('Details',()=>setFull(full,!details));
+    q('#pnHeight').onchange=e=>{largeHeight=+e.target.value;setFull(true,details)};
     on('Back',back);on('Apply',apply);on('Play',play);on('Stop',stop);on('Home',()=>jump(0));on('Rec',record);
     on('Loop',()=>{loop=!loop;publish();status()});on('Metro',()=>{click=!click;publish();status()});
     on('File',()=>menu());on('Help',help);
@@ -216,7 +229,7 @@ const Piano=(()=>{
     q('#pnVoice').value=p.patch;q('#pnTempo').value=p.bpm;q('#pnBars').value=p.bars;q('#pnName').value=p.name;
     q('#pnVClip').style.marginRight=(board.offsetWidth-board.clientWidth)+'px';
     vel.style.width=bw*total()+'px';vel.style.transform='translateX('+(-board.scrollLeft)+'px)';
-    notes();frame()
+    notes();frame();
  }
  function notes(){
    if(sheet.visible){sheet.selection();status();return}
@@ -235,6 +248,30 @@ const Piano=(()=>{
     board.scrollLeft=p.notes.length?Math.max(0,bw*(Math.min(...p.notes.map(n=>n[0]))-.75)):0;
  }
  function zoom(f){const x=(board.scrollLeft+(board.clientWidth-64)*.5)/bw;scale=clamp(scale*f,.15,12);paint();board.scrollLeft=x*bw-(board.clientWidth-64)*.5}
+ function setFull(next,extra=false){
+    if(!opened)return;
+    const visible=!!board.clientHeight;
+    const before=visible?(board.scrollTop+(board.clientHeight-34)/2)/rh:null;
+    const beat=visible?(board.scrollLeft+(board.clientWidth-64)/2)/bw:0;
+    const scroll=q('#scDesk'),page=q('#scPage');
+    const centerY=sheet.visible?(scroll.scrollTop+scroll.clientHeight/2)/Math.max(1,page.offsetWidth):0;
+    const centerX=sheet.visible?(scroll.scrollLeft+scroll.clientWidth/2)/Math.max(1,page.offsetWidth):0;
+    full=next;details=next&&extra;rh=full?largeHeight:20;
+    host.classList.toggle('wideEditor',full);host.classList.toggle('showDetails',details);
+    const button=q('#pnFull'),label=full?'전체화면 닫기':'전체화면';
+    button.innerHTML=icon(full?'shrink':'expand')+'<span>'+label+'</span>';
+    button.title=label;button.setAttribute('aria-label',full?label:'편집기 전체화면');
+    marked(button,full);marked(q('#pnDetails'),details);
+    paint();
+    if(visible){
+      board.scrollTop=before*rh-(board.clientHeight-34)/2;
+      board.scrollLeft=beat*bw-(board.clientWidth-64)/2
+    }else if(sheet.visible){
+      scroll.scrollTop=centerY*page.offsetWidth-scroll.clientHeight/2;
+      scroll.scrollLeft=centerX*page.offsetWidth-scroll.clientWidth/2
+    }
+    q('.pnTransport').scrollLeft=0
+ }
  function resize(){if(opened)paint()}
 
  function gridDown(e){
@@ -364,11 +401,11 @@ const Piano=(()=>{
  function back(){
     if(!editable())return;
     if(dirty&&!confirm('적용하지 않은 음표 변경을 버리고 멀티트랙으로 돌아갈까요?'))return;
-    stop();opened=dirty=listen=false;root.classList.remove('pianoOpen');Arrange.fit()
+    if(full)setFull(false);stop();opened=dirty=listen=false;root.classList.remove('pianoOpen');Arrange.fit()
  }
  const replace=()=>!dirty||confirm('편집한 음표를 새 내용으로 바꿀까요?');
  function help(){
-   modal('피아노 롤 사용법',`<h3>그리기와 이동</h3><p>연필을 켜고 빈 곳을 눌러 음표를 추가하세요. 누른 채 오른쪽으로 끌면 길어집니다. 가운데를 끌어 옮기고 오른쪽 끝을 끌어 길이를 바꿉니다. 위쪽 숫자를 누르면 재생 위치가 바뀝니다.</p>
+   modal('피아노 롤 사용법',`<h3>전체화면</h3><p>왼쪽 위 전체화면은 편집기를 창 높이만큼 넓힙니다. 피아노 롤의 칸 높이를 바꾸거나 세부 편집으로 하단 도구를 켤 수 있습니다. 악보는 아래쪽 ＋와 −로 확대·축소합니다. 전체화면 닫기 또는 Esc로 돌아옵니다.</p><h3>그리기와 이동</h3><p>연필을 켜고 빈 곳을 눌러 음표를 추가하세요. 누른 채 오른쪽으로 끌면 길어집니다. 가운데를 끌어 옮기고 오른쪽 끝을 끌어 길이를 바꿉니다. 위쪽 숫자를 누르면 재생 위치가 바뀝니다.</p>
    <h3>여러 음표 편집</h3><p>선택 도구로 범위를 긋거나 음표를 하나씩 선택한 뒤 연필로 돌아오세요. 아래 VEL 막대나 세기 슬라이더로 강약을 바꿉니다. 퀀타이즈는 선택한 음표의 시작과 길이를 현재 격자에 맞춥니다. 선택이 없으면 전체가 대상입니다. 옆의 % 버튼으로 정렬 대상과 강도를 조절합니다.</p>
    <h3>악보 편집</h3><p>피아노 롤과 악보는 같은 MIDI를 편집합니다. 악보에서 입력을 고르고 오선의 선이나 칸을 누르세요. 선택한 음표의 음가·임시표는 적용 버튼으로 반영합니다. 퀀타이즈(Q)는 소리도 바꾸며 악보 설정의 표시 단위는 연주를 유지합니다.</p><h3>연주 녹음</h3><p>●을 누르고 왼쪽 건반, 컴퓨터 A~K 키 또는 연결한 MIDI 건반으로 연주합니다. Z/X로 입력 옥타브를 조절합니다. 실물 건반은 상단 MIDI에서 연결하고 건반 입력을 켜세요. 녹음 중은 마지막 마디에서 자동 정지합니다.</p>
    <h3>저장</h3><p>트랙에 적용하면 음표와 렌더링한 소리가 함께 들어갑니다. 다시 열려면 해당 클립의 MIDI 편집을 누릅니다. 멀티트랙에서 프로젝트를 저장하세요. 외부 프로그램으로 옮기려면 MIDI 파일 메뉴에서 .mid를 저장합니다.</p>`)
@@ -490,6 +527,7 @@ const Piano=(()=>{
  }
  function keyUp(e){if(pressed.has(e.code)){up('pc'+e.code);pressed.delete(e.code)}}
  function keyboard(e){
+   if(full&&e.code==='Escape'&&!dialog.open){e.preventDefault();setFull(false);return true}
    if(e.target.closest('input:not([type=range]),textarea')||e.target.closest('select')&&e.code!=='KeyQ')return true;
    if(e.target.closest('input[type=range]')&&/^(Arrow|Page|Home|End)/.test(e.code))return true;
    if(sheet?.visible&&sheet.key(e))return true;

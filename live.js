@@ -56,6 +56,18 @@ function close(){
 }
 
 function stop(){if(ready)command(3)}
+function firstScene(){
+ if(!set)return -1;
+ for(let col=0;col<8;col++)if(set.cells.some((c,j)=>c&&j%8===col))return col;
+ return -1
+}
+function toggleRun(){
+ if(state[0]){stop();return}
+ if(!ready||opening){toast('라이브 세트를 준비하고 있습니다.');return}
+ const col=firstScene();
+ if(col<0){toast('빈 세트입니다. 셀의 ＋를 눌러 음원을 넣으세요.');return}
+ wake();scene(col)
+}
 function checkClock(){
  if(follow>=0&&follow<4){
     const d=decks[follow];
@@ -125,7 +137,7 @@ function draw(){
  root.innerHTML=`<div class="loopHead">
   <div class="loopBrand"><b>LIVE LOOPS</b><span id="setName">${sanitize(set.name)}</span></div>
   <div class="beatClock" aria-label="마디와 박자"><b id="beatValue">001.1</b><div>${'<i></i>'.repeat(4)}</div></div>
-  <button id="loopStop" data-map="l.stop" class="stopKey">${icon('stop')} 정지</button>
+  <button id="loopStop" data-map="l.stop" class="stopKey readyKey">${icon('play')} 재생</button>
   <div class="loopTempo"><input id="loopBPM" type="number" min="40" max="240" step="0.1" value="${set.bpm}" aria-label="라이브 BPM"><span>BPM</span></div>
   <button id="loopTap" title="여러 번 눌러 템포 지정" data-map="l.tap">TAP</button>
   <select id="loopSync" aria-label="동기화 기준">${tempoOptions.map(([n,s])=>opt(n,s,n===follow)).join('')}</select>
@@ -170,7 +182,7 @@ function draw(){
    $('input',el).oninput=e=>{row.gain=+e.target.value;setMix(r);dirty=true};
    flags(r)
  });
- hit($('#loopStop'),stop);hit($('#loopTap'),tapTempo);
+ ui.run=$('#loopStop');hit(ui.run,toggleRun);hit($('#loopTap'),tapTempo);
  ui.bpm.onchange=e=>{set.bpm=clamp(+e.target.value||120,40,240);e.target.value=set.bpm;dirty=true;command(5,0,set.bpm,set.quant)};
  ui.sync.onchange=e=>{follow=+e.target.value;command(9,0,follow);syncUI()};
  $('#loopQuant').onchange=e=>{set.quant=+e.target.value;dirty=true;command(5,0,set.bpm,set.quant)};
@@ -208,6 +220,13 @@ function frame(){
  const active=!!state[0],armed=state[7]>=0;
  $('i',tab).hidden=!active;
  if(!opened||!ui.num||opening)return;
+ if(ui.run._running!==active){
+    ui.run._running=active;
+    ui.run.innerHTML=icon(active?'stop':'play')+(active?' 정지':' 재생');
+    ui.run.classList.toggle('readyKey',!active);
+    ui.run.title=active?'라이브 루프 전체 정지':'맨 왼쪽 장면 재생';
+    ui.run.setAttribute('aria-label',ui.run.title)
+ }
  const beat=state[1]+1e-7,b=Math.floor(beat),count=Math.floor(b/4)+1;
  txt(ui.num,String(count).padStart(3,'0')+'.'+(b%4+1));
  if(follow>=0)ui.bpm.value=+state[2].toFixed(2);
@@ -515,7 +534,7 @@ function setMenu(){
 function keyboard(e){
  if(!opened)return false;
  if(e.code==='Escape'){if(editing){editing=false;mode()}else workspace('Deck');return true}
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)stop();return true}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggleRun();return true}
  if(/^Digit[1-8]$/.test(e.code)){
     e.preventDefault();if(!e.repeat&&!editing&&!opening&&ready)scene(+e.code.slice(-1)-1);return true
  }
@@ -523,7 +542,7 @@ function keyboard(e){
 }
 function mapName(k){
  if(k.startsWith('lv'))return k==='lv8'?'루프 전체 음량':'트랙 '+index(+k.slice(2))+' 음량';
- if(k==='stop')return '루프 정지';if(k==='tap')return '템포 탭';
+ if(k==='stop')return '첫 장면 재생 / 루프 정지';if(k==='tap')return '템포 탭';
  const n=+k.slice(1);if(k[0]==='c')return '셀 '+index(n>>3)+' / '+index(n%8);
  return ({s:'장면',m:'음소거',o:'솔로',x:'트랙 정지'}[k[0]]||'트랙')+' '+index(n)
 }
@@ -548,7 +567,7 @@ function midiLevel(k,value,key){
  }).catch(error)
 }
 function midi(k){
- if(k==='stop'){stop();return}
+ if(k==='stop'){if(ready)toggleRun();else init().then(toggleRun).catch(error);return}
  init().then(()=>{
    if(k==='tap'){if(follow<0)tapTempo();return}
    const n=+k.slice(1);

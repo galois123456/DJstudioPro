@@ -58,10 +58,38 @@ void performance(int i,int action,double a,double b){
    box.period[i]=clip(a,.015,3)*hz;box.nextHit[i]=0;
    box.strength[i]=clip(b,0,1);break;
   case 25:if(box.period[i]>0){box.period[i]=0;v.releasing=true;}break;
+  case 26:{ // Preview or seek inside a pad using an absolute source-frame position.
+   if(!p.audio||p.to<=p.from)break;
+   box.period[i]=0;
+   box.trigger(i,i,clip(b,0,1));v.pos=clip(a,p.from,p.to-1);break;
+  }
   case 23:if(i<4)decks[i].partDelay[(int)clip(a,0,3)].target=clip(b,0,1);break;
  }
 }
 int getPerf(int k){
+ // Also include rolls between hits, one-shot drum previews and platter inertia.
+ if(k==43){
+    int bits=(stage.run?16:0)|(box.mode?32:0);
+    for(int i=0;i<N;i++){
+      auto &d=decks[i];if(d.audio&&(d.play||d.grab||d.coast))bits|=1<<i;
+    }
+    for(int i=NP;i<NP+LANES;i++)if(box.voices[i].live&&!box.voices[i].releasing)bits|=32;
+    return bits;
+ }
+ if(k==44){
+    unsigned bits=0;
+    for(int j=0;j<NP;j++){
+      const auto &v=box.voices[j];
+      if((v.live&&!v.releasing)||box.period[j]>0)bits|=1u<<j;
+    }
+    return (int)bits;
+ }
+ // Positions are in the original sample's frame domain, after pitch, loops and beat sync.
+ if(k>=11&&k<11+NP){
+   int i=k-11;auto &v=box.voices[i];auto &p=box.pads[i];
+   if(!p.audio||v.slot!=i||(!v.live&&v.pos<=0))return -1;
+   return (int)clip(v.pos,p.from,p.to);
+ }
  switch(k){
  case 0:return box.mode;case 1:return box.stepIndex;case 2:return box.pattern;
  case 3:return box.pending;case 4:return box.armedFill;case 5:return box.replace;

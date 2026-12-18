@@ -46,6 +46,9 @@ struct PadVoice {
     pos+=inc;
  }
 };
+// Master hold preserves individual transports and all fractional phase counters.
+int heldBuses=0;
+unsigned heldPads=0;
 struct BeatBox {
  PadBuffer pads[NP];PadVoice voices[NP+LANES];
  // Each held roll owns a fractional output-frame countdown. No UI timer jitter.
@@ -103,8 +106,9 @@ struct BeatBox {
     phase+=delta;
  }
  void process(float* out,double tempo,bool playing,float* drums=nullptr,float* key=nullptr){
-    clock(tempo,playing);
+    if(!(heldBuses&32))clock(tempo,playing);
     for(int k=0;k<NP+LANES;k++){
+       if(k<NP?bool(heldPads&(1u<<k)):bool(heldBuses&32))continue;
        const bool roll=k<NP&&period[k]>0;
        if(roll){
           if(nextHit[k]<=1.e-6){trigger(k,k,strength[k]);nextHit[k]+=period[k];}

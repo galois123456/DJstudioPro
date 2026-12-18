@@ -104,6 +104,7 @@ extern "C" {
 #include "console-api.inc"
 #include "live-api.inc"
 void setup(double sr){
+    heldBuses=0;heldPads=0;
     stage=LiveGrid{};stage.init();
     box=BeatBox{};box.init();bus=Bus{};bus.init();for(auto &m:meter)m=0;hz=sr;desk=Console{};desk.init();bLo=coeff(235);bHi=coeff(3400);
     for(Deck& d:decks){d=Deck{};d.init();}
@@ -142,6 +143,7 @@ void eventDJ(int i,int action,double a,double b){
             case 58:bus.mono=a!=0;break;
             case 59:case 60:case 61:bus.bands[action-59].target=clip(a,0,3.5);break;
             case 62:bus.ceiling.target=clip(a,.25,1);break;
+            case 63:heldBuses=(int)a;heldPads=(unsigned)b;break;
         }
         return;
     }
@@ -250,18 +252,18 @@ void render(int frames){
         double tempo=box.bpm;bool running=true;
         if(box.follow>=0){
             Deck& src=decks[box.follow];
-            if(src.audio){tempo=src.beats*src.speed;running=src.play;}
+            if(src.audio){tempo=src.beats*src.speed;running=src.play&&!(heldBuses&(1<<box.follow));}
             else running=false;
             // A short separated clip must never double the drums of the dry song.
             if(box.replace>=0&&(!src.parts||!src.partOn||
                 src.pos>=src.endPart||(box.mode==1&&src.pos+1<src.beginPart)))box.stop();
         }
         if(desk.active){
-            stage.render(desk.x[6]);
+            if(!(heldBuses&16))stage.render(desk.x[6]);
             box.process(desk.x[4],tempo,running,desk.x[5],&desk.kick);
-        }else{stage.render(stereo);box.process(stereo,tempo,running);}
+        }else{if(!(heldBuses&16))stage.render(stereo);box.process(stereo,tempo,running);}
         for(int i=0;i<N;i++){
-            Deck& d=decks[i]; if(!d.audio)continue;
+            Deck& d=decks[i]; if(!d.audio||(heldBuses&(1<<i)))continue;
             if(d.master>=0){Deck& m=decks[d.master];d.rate=clip(m.beats*m.rate/d.beats,.5,2);}
             d.speed+=(d.rate-d.speed)*.007;
             double inc=d.speed*d.bend.tick()*d.sr/hz*d.reverse;

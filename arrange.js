@@ -28,7 +28,7 @@ const Arrange=(()=>{
  }
  function send(){
     const used=T.sources(p,bank),added=used.filter(m=>!sent.has(m.id));
-    msg({kind:'song',op:'update',project:T.copy(p),added});
+    msg({kind:'song',op:'update',project:T.copy(p),added:added.map(({id,pcm,sr})=>({id,pcm,sr}))});
     sent=new Set(used.map(x=>x.id));
  }
  function prune(){
@@ -45,7 +45,7 @@ const Arrange=(()=>{
     const before=T.copy(p),saveRow=activeRow,saveID=activeClip;
     try{
        for(const m of added)bank.set(m.id,m);
-       const chosen=fn(p);
+       const chosen=fn(p);TrackBatch.identify(p);
        for(const [i,t] of p.tracks.entries())if(t.kind==='frozen'&&!p.clips.some(c=>c.row===i))t.kind='midi';
        T.check(p,bank);
        if(sel&&chosen?.id){activeRow=chosen.row;activeClip=chosen.id}
@@ -89,7 +89,7 @@ const Arrange=(()=>{
     playTarget=s.playing
  }
  function reset(next){
-    stop();releasePickup();p=next.p;bank=next.bank;T.identify(p,bank);T.check(p,bank);undo=[];redo=[];sent=new Set();dirty=false;auto=false;clipboard=null;
+    stop();releasePickup();p=next.p;bank=next.bank;T.identify(p,bank);T.check(p,bank);TrackBatch.identify(p);checked.clear();titlePick="";undo=[];redo=[];sent=new Set();dirty=false;auto=false;clipboard=null;
     activeRow=p.clips[0]?.row||0;activeClip=p.clips[0]?.id||'';hand=false;scale=1;cursor=0;follow=true;send();
     if(board){board.scrollLeft=board.scrollTop=0}
     paint()
@@ -128,7 +128,7 @@ const Arrange=(()=>{
      <div class="toolGroup">${el('smaller','','minus','축소')+el('fitSong','맞춤')+el('larger','','plus','확대')}</div>
    </div>
    <div id="songBoard" tabindex="0" aria-label="음악 타임라인">
-     <div id="songCanvas"><div id="songCorner"><b>TRACKS</b><span></span></div><div id="barRuler"></div>
+     <div id="songCanvas"><div id="songCorner"><input type="checkbox" id="checkAllTracks" aria-label="트랙 전체 선택" title="전체 선택·해제"><b>TRACKS</b><button id="groupEdit" hidden>선택 편집</button><span></span></div><div id="songGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="168" aria-label="트랙 제목 너비" title="좌우로 끌어 너비 조절 · 두 번 클릭하면 초기화"></div><div id="barRuler"></div>
        <div id="songHeads"></div><div id="songLanes"></div><div id="songNeedle"><i></i></div></div>
    </div>
    <div id="songEdit"></div>
@@ -136,10 +136,11 @@ const Arrange=(()=>{
    <input type="file" hidden id="songPick">`;
    board=q('#songBoard');rows=q('#songLanes');heads=q('#songHeads');header=q('#songCorner');ruler=q('#barRuler');needle=q('#songNeedle');edit=q('#songEdit');
    for(const [id,k] of Object.entries({songPlay:'play',songStop:'stop',songStart:'start',songCycle:'cycle',songClick:'click',songGain:'av16'}))q('#'+id).dataset.map='a.'+k;
+   bindTrackPanel();
    on('songMenu',fileMenu);on('songPos',positionMenu);on('songTempo',tempoMenu);
    on('songStart',()=>{seek(0);board.scrollLeft=0;follow=true});on('songStop',stop);on('songPlay',play);
    on('songMic',()=>mic?endTake():micMenu());on('songCycle',()=>act(()=>{p.cycle=!p.cycle}));
-   on('songClick',()=>act(()=>{p.click=!p.click}));on('songWav',exportMix);
+   on('songClick',()=>act(()=>{p.click=!p.click}));on('songWav',()=>exportMix(true));
    on('songUndo',()=>rewind());on('songRedo',()=>rewind(true));on('cutClip',splitHere);
    on('copyClip',()=>act(()=>T.copies(p,activeClip)));on('loopClip',repeatMenu);on('deleteClip',erase);
    on('drawAuto',()=>{if(!switchPossible())return;hand=false;auto=!auto;paint()});
@@ -191,12 +192,111 @@ const Arrange=(()=>{
     board.scrollLeft=x*pps-.5*(board.clientWidth-header.offsetWidth)
  }
  function timeAt(e){return snap((e.clientX-ruler.getBoundingClientRect().left)/pps)}
+ const checked=new Set();
+ let titlePick='',panelWidth=+storage.get('trackWidth117',0)||0;
+ const checkedRows=()=>TrackBatch.indexes(p,checked);
+ function paintChecks(){
+   const ids=checkedRows(),n=ids.length;
+   const all=q('#checkAllTracks');all.checked=n===p.tracks.length;all.indeterminate=!!n&&!all.checked;
+   all.setAttribute('aria-checked',all.indeterminate?'mixed':String(all.checked));
+   const btn=q('#groupEdit');
+   btn.hidden=!n;q('#songCorner b').hidden=!!n;
+   txt(btn,'선택 편집 '+n);txt(q('#songCorner span'),p.tracks.length+' / 16');
+   const out=q('#songWav');
+   txt($('span',out),n?'내보내기 · '+n:'내보내기');
+   out.title=n?'체크한 트랙 '+n+'개 내보내기':'트랙 및 전체 내보내기';
+   out.setAttribute('aria-label',out.title);
+   for(const [i,node] of Array.from(heads.children).entries()){
+      const yes=ids.includes(i);$('.trackCheck',node).checked=yes;
+      node.classList.toggle('batchOn',yes);rows.children[i].classList.toggle('batchOn',yes)
+   }
+ }
+ function setTitleWidth(value){
+   const max=Math.max(168,Math.min(540,Math.floor(board.clientWidth*.59)));
+   const size=clamp(Math.round(value||board.clientWidth*.19),168,max);
+   const canvas=q('#songCanvas'),grip=q('#songGrip');
+   canvas.style.setProperty('--hd',size+'px');canvas.classList.toggle('narrowTitle',size<214);
+   grip.setAttribute('aria-valuenow',size);grip.setAttribute('aria-valuemax',max);
+   return size
+ }
+ function bindTrackPanel(){
+   const grip=q('#songGrip');
+   const finish=(value,anchor)=>{
+     panelWidth=value;storage.set('trackWidth117',value);
+     paint();board.scrollLeft=anchor*pps
+   };
+   gesture(grip,e=>{
+     if(grab)return;
+     const x=e.clientX,start=header.offsetWidth,anchor=board.scrollLeft/pps;
+     let w=start;grab=true;grip.classList.add('moving');
+     return {move:v=>{w=setTitleWidth(start+v.clientX-x)},end:v=>{
+       grab=false;grip.classList.remove('moving');finish(v?.type==='pointerup'?w:panelWidth,anchor)
+     }}
+   });
+   grip.ondblclick=()=>finish(0,board.scrollLeft/pps);
+   grip.onkeydown=e=>{
+     if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.code))return;
+     e.preventDefault();e.stopPropagation();
+     finish(e.code==='Home'?0:setTitleWidth(e.code==='End'?540:header.offsetWidth+(e.code==='ArrowLeft'?-12:12)),board.scrollLeft/pps)
+   };
+   q('#checkAllTracks').onchange=e=>{
+      checked.clear();if(e.target.checked)for(const t of p.tracks)checked.add(t.laneKey);
+      paintChecks()
+   };
+   on('groupEdit',groupMenu)
+ }
+ function groupMenu(){
+   if(!switchPossible())return;
+   const ids=checkedRows();if(!ids.length)return;
+   const tri=(key,label)=>`<label>${label}<select id="grp${key}"><option value="">유지</option><option value="1">켜기</option><option value="0">끄기</option></select></label>`;
+   const num=(key,label,min,max,step)=>`<label>${label}<input id="grp${key}" type="number" inputmode="decimal" step="${step}" min="${min}" max="${max}" placeholder="유지"></label>`;
+   modal('선택 트랙 '+ids.length+'개 편집',`<div class="groupForm">
+     <div class="groupNames">${ids.map(i=>`<span style="--tc:${colors[p.tracks[i].color]}">${i+1} · ${esc(p.tracks[i].name)}</span>`).join('')}</div>
+     <div class="groupFields">${num('gain','트랙 음량 (%)',0,150,1)+num('pan','팬 (−100 ~ 100)',-100,100,1)+tri('mute','음소거')+tri('solo','솔로')+num('fi','페이드 인 (초)',0,600,.001)+num('fo','페이드 아웃 (초)',0,600,.001)+num('delta','시간 이동 (±초)',-600,600,.001)}
+       <label>트랙 색상<select id="grpcolor"><option value="">유지</option>${opts(['민트','블루','보라','핑크','오렌지','골드','그린','하늘'].map((v,i)=>[i,v]),-1)}</select></label>
+     </div>
+     <p>입력한 항목만 선택 트랙 전체에 적용합니다. 이동할 때 자동화 지점도 함께 옮깁니다. 페이드는 각 리전 길이까지만 적용합니다.</p>
+     <div class="row"><button class="soft" id="grpClear">체크 해제</button><button class="soft ok" id="grpApply">변경 적용</button></div>
+     <hr><div class="row"><button class="soft" id="grpSplit" title="체크한 트랙에서 재생선과 만나는 리전 분할">${fmtSec(cursor)} 분할</button><button class="soft" id="grpDup">트랙 복제</button><button class="soft danger" id="grpDelete">트랙 삭제</button></div>
+     <p id="grpErr" class="warn" role="status"></p></div>`);
+   const point=cursor;
+   function run(op,patch={}){
+     try{
+       if(!switchPossible())return;
+       const lane=p.tracks[activeRow].laneKey;
+       commit(()=>{
+         TrackBatch.apply(p,ids,op,patch);
+         if(op==='delete'){
+           const i=p.tracks.findIndex(t=>t.laneKey===lane);
+           if(i<0)activeClip='';activeRow=i<0?Math.min(ids[0],p.tracks.length-1):i
+         }
+       });
+       dialog.close();toast(ids.length+'개 트랙 · '+({adjust:'변경 적용',split:'재생선에서 분할',duplicate:'복제',delete:'삭제'})[op]+' 완료')
+     }catch(e){paint();txt($('#grpErr'),e.message)}
+   }
+   on('grpApply',()=>{
+     const patch={};
+     for(const key of ['gain','pan','delta','mute','solo','color','fi','fo']){
+       const field=$('#grp'+key);
+       if(!field.checkValidity()){field.reportValidity();return}
+       if(field.value==='')continue;
+       patch[key]=['mute','solo'].includes(key)?!!+field.value:['gain','pan'].includes(key)?+field.value/100:+field.value
+     }
+     if(!Object.keys(patch).length){txt($('#grpErr'),'변경할 값을 입력하세요.');return}
+     run('adjust',patch)
+   });
+   on('grpSplit',()=>run('split',{at:point}));on('grpDup',()=>run('duplicate'));
+   on('grpDelete',()=>{if(confirm('체크한 트랙 '+ids.length+'개와 그 안의 리전을 삭제할까요?'))run('delete')});
+   on('grpClear',()=>{checked.clear();paintChecks();dialog.close()})
+ }
+
  function drawCycle(a=p.a,b=p.b,on=p.cycle){
     const el=q('#cycleBand');if(!el)return;
     el.style.left=a*pps+'px';el.style.width=(b-a)*pps+'px';el.hidden=!on
  }
  function paint(){
     if(!opened||!p||!board.clientWidth)return;
+    setTitleWidth(panelWidth);
     board._width=board.clientWidth;board._height=board.clientHeight;
     const width=Math.max(120,board.clientWidth-header.offsetWidth-1),bar=4*beat();
     const extent=Math.min(600,Math.max(bar*4,Math.ceil((T.end(p)-1e-7)/bar)*bar,p.cycle?p.b:0,cursor));
@@ -214,20 +314,29 @@ const Arrange=(()=>{
     ruler.innerHTML=`<div id="cycleBand" hidden></div>${seq(bars).map(j=>`<span style="left:${j*bar*pps}px">${j+1}</span>`).join('')}`;
     drawCycle();txt(q('#songCorner span'),p.tracks.length+' / 16');
     heads.innerHTML=p.tracks.map((t,j)=>`<div class="songHead" data-row="${j}" data-kind="${t.kind}" style="--tc:${colors[t.color]}">
-      <button class="nameTrack" title="${esc(t.name)} · 이름과 팬 설정"><small>${String(j+1).padStart(2,'0')} · ${kindLabel(t.kind)}</small><b>${esc(t.name)}</b></button>
+      <input type="checkbox" class="trackCheck" aria-label="${j+1}번 ${esc(t.name)} 트랙 체크" title="선택 편집·내보내기">
+      <button class="nameTrack" title="${esc(t.name)} · 한 번 선택, 다시 누르면 트랙 설정"><small>${String(j+1).padStart(2,'0')} · ${kindLabel(t.kind)}</small><b>${esc(t.name)}</b></button>
       <button class="trackM" aria-label="${esc(t.name)} 음소거">M</button><button class="trackS" aria-label="${esc(t.name)} 솔로">S</button>
       <div class="trackGain"><input type="range" aria-label="${esc(t.name)} 볼륨" min="0" max="1.5" step=".01" value="${t.gain}"><i></i></div>
     </div>`).join('');
     rows.innerHTML=p.tracks.map((t,r)=>`<div class="songLane" data-lane-id="${r}" style="--tc:${colors[t.color]}"></div>`).join('');
     p.tracks.forEach((t,i)=>{
        const node=heads.children[i],lane=rows.children[i];
-       $('.nameTrack',node).onclick=()=>{select(i,'');trackMenu(i)};
+       $('.trackCheck',node).onchange=e=>{
+          if(e.target.checked)checked.add(t.laneKey);else checked.delete(t.laneKey);
+          titlePick='';paintChecks()
+       };
+       $('.nameTrack',node).onclick=()=>{
+          const open=titlePick===t.laneKey&&activeRow===i&&!activeClip;
+          select(i,'');
+          if(open)trackMenu(i);else titlePick=t.laneKey
+       };
        node.onclick=e=>{if(e.target===node)select(i,'')};
        for(const [sel,k] of [['.trackM','mute'],['.trackS','solo']]){
           const btn=$(sel,node);btn.dataset.map='a.'+k[0]+i;marked(btn,t[k]);btn.onclick=()=>act(()=>{p.tracks[i][k]=!t[k]})
        }
-       $('input',node).dataset.map='a.av'+i;
-       attachFader($('input',node),v=>p.tracks[i].gain=v);
+       $('.trackGain input',node).dataset.map='a.av'+i;
+       attachFader($('.trackGain input',node),v=>p.tracks[i].gain=v);
        node._level=$('.trackGain i',node);
        lane.onclick=e=>{if(!auto&&!grab&&e.target===lane){select(i,'');seek(timeAt(e))}};
        if(t.mute||(!t.solo&&p.tracks.some(r=>r.solo)))lane.classList.add('quiet');
@@ -235,7 +344,7 @@ const Arrange=(()=>{
     for(const c of p.clips)drawClip(c);
     if(auto)p.tracks.forEach((t,i)=>drawAuto(i));
     q('#songGain').value=p.volume;q('#songSnap').value=p.snap;
-    txt(q('#songTempo b'),p.bpm);select(activeRow,activeClip);
+    txt(q('#songTempo b'),p.bpm);select(activeRow,activeClip);paintChecks();
     showTime()
  }
 
@@ -263,7 +372,7 @@ const Arrange=(()=>{
     }
  }
  function select(row,id){
-    activeRow=row;activeClip=id;
+    titlePick='';activeRow=row;activeClip=id;
     [...heads.children,...rows.children].forEach(el=>el.classList.toggle('selected',+(el.dataset.row??el.dataset.laneId)===row));
     qa('.songClip').forEach(el=>{el.classList.toggle('picked',el.dataset.cid===id);el.setAttribute('aria-pressed',el.dataset.cid===id)});
     refreshTools()
@@ -295,9 +404,10 @@ const Arrange=(()=>{
    }else if(c){
       edit.innerHTML=`<i class="clipDot" style="background:${colors[p.tracks[c.row].color]}"></i><b>${esc(c.name)}</b>
        <span>${fmtSec(c.t)} → ${fmtSec(c.t+c.len)}</span><span class="editStats">${Math.round(c.amp*100)}%　${fmtLen(c.rate)}× ${c.rev?'역방향':''}</span>
-       <i class="push"></i>${(canEdit(c)?el('editMidi','MIDI 편집','piano'):el('fadeRegion','페이드')+(t.kind==='frozen'?'':el('toNotes','MIDI 변환','piano','새 MIDI 트랙으로 변환')))+(['midi','frozen'].includes(t.kind)?el('freezeTrack',t.kind==='midi'?'오디오로 고정':'고정 해제'):'')+el('playHere','여기부터','play','선택 클립 시작점에서 재생')+el('clipProps','리전 설정','settings')+el('saveRow','','download','이 트랙 내보내기')}`;
-      on('clipProps',clipMenu);on('saveRow',exportMix);
+       <i class="push"></i>${(canEdit(c)?el('editMidi','MIDI 편집','piano'):el('editAudio','오디오 편집')+el('fadeRegion','페이드')+(t.kind==='frozen'?'':el('toNotes','MIDI 변환','piano','새 MIDI 트랙으로 변환')))+(['midi','frozen'].includes(t.kind)?el('freezeTrack',t.kind==='midi'?'오디오로 고정':'고정 해제'):'')+el('playHere','여기부터','play','선택 클립 시작점에서 재생')+el('clipProps','리전 설정','settings')+el('saveRow','','download','이 트랙 내보내기')}`;
+      on('clipProps',clipMenu);on('saveRow',()=>exportMix());
       if(q('#freezeTrack'))on('freezeTrack',()=>freezeRow(c.row));
+      if(q('#editAudio'))on('editAudio',()=>openRegion(c));
       if(q('#fadeRegion'))on('fadeRegion',()=>fadeMenu(c));
       if(q('#editMidi'))on('editMidi',()=>showPiano(false));if(q('#toNotes'))on('toNotes',()=>showPiano(true));
       on('playHere',()=>{seek(c.t);if(!state.playing)play()})
@@ -339,6 +449,29 @@ const Arrange=(()=>{
        ctx.lineWidth=preview?3:2;ctx.strokeStyle='#fff5c4';ctx.stroke()
     }
  }
+ let priorTap=null;
+ function openRegion(c){
+    if(dialog.open||Piano.open||!c||!switchPossible()||auto)return;
+    select(c.row,c.id);priorTap=null;
+    if(canEdit(c)){showPiano(false);return}
+    if(playTarget||state.playing){post('pause');playTarget=false}
+    RegionEditor.open({clip:T.copy(c),media:bank.get(c.src),track:T.copy(p.tracks[c.row]),volume:p.volume,
+      commit:(draft,asset,split)=>{
+        if(!switchPossible())throw Error('현재 작업을 먼저 마치세요.');
+        try{
+          commit(()=>{
+             const item=p.clips.find(x=>x.id===draft.id);
+             if(!item||item.src!==c.src||canEdit(item))throw Error('오디오 리전을 다시 선택하세요.');
+             Object.assign(item,draft);
+             if(split!=null)return T.split(p,item.id,split);
+             return item
+          },asset?[asset]:[]);
+          if(split!=null)seek(split);
+          toast(split==null?'오디오 리전 편집을 적용했습니다.':'리전을 재생선에서 나눴습니다.')
+        }catch(err){paint();throw err}
+      }
+    })
+ }
  function drawClip(c){
    const el=document.createElement('button');
    el.className='songClip';el.dataset.cid=c.id;el.dataset.kind=p.tracks[c.row].kind;el.setAttribute('aria-label',c.name+' · '+fmtSec(c.t)+' 클립');
@@ -346,7 +479,9 @@ const Arrange=(()=>{
    el.innerHTML=`<b>${canEdit(c)?'♫ ':p.tracks[c.row].kind==='frozen'?'❄ ':''}${c.rev?'◀ ':''}${esc(c.name)}</b><canvas></canvas><i data-edge="in"></i><i data-edge="out"></i>`;
    rows.children[c.row].append(el);waveClip(el,c);
    el.onclick=e=>{if(!e.detail){select(c.row,c.id);seek(c.t)}};
-   el.ondblclick=()=>{select(c.row,c.id);canEdit(c)?showPiano(false):clipMenu()};
+   el.ondblclick=e=>{e.preventDefault();openRegion(c)};
+   el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();openRegion(c)}};
+   el.title=c.name+' · 두 번 누르면 '+(canEdit(c)?'피아노 롤':'오디오 편집');
    gesture(el,e=>{
       if(auto||!switchPossible()||grab)return;
       const edge=e.target.dataset.edge;
@@ -379,7 +514,15 @@ const Arrange=(()=>{
       }
       return {move,end:v=>{
          grab=false;
-         if(!changed)return;
+         if(!changed){
+            if(v?.type!=='pointerup'){priorTap=null;return}
+            const now=performance.now();
+            if(priorTap?.id===c.id&&now-priorTap.time<420&&Math.hypot(priorTap.x-sx,priorTap.y-sy)<24){
+               priorTap=null;openRegion(c)
+            }else priorTap={id:c.id,time:now,x:sx,y:sy};
+            return
+         }
+         priorTap=null;
          if(v?.type!=='pointerup'){paint();return}
          act(()=>{Object.assign(c,temp);return c})
       }}
@@ -507,7 +650,7 @@ const Arrange=(()=>{
        Object.assign(p.tracks[r],{name:$('#atName').value.trim()||t.name,color:val('atColor'),gain:val('atGain')/100,pan:val('atPan')/100})
      }),`<button class="soft danger" id="removeRow">트랙 삭제</button>${canFreeze?el('rowFreeze',t.kind==='midi'?'오디오로 고정':'고정 해제','','','class="soft"'):''}${has?el('rowExport','내보내기','','','class="soft"'):''}`);
     if(canFreeze)on('rowFreeze',()=>freezeRow(r));
-    if(has)on('rowExport',()=>{dialog.addEventListener('close',exportMix,{once:true});dialog.close()});
+    if(has)on('rowExport',()=>{dialog.addEventListener('close',()=>exportMix(),{once:true});dialog.close()});
     if($('#removeRow'))on('removeRow',()=>{if(act(()=>{
        p.tracks.splice(r,1);p.clips=p.clips.filter(c=>c.row!==r);
        for(const c of p.clips)if(c.row>r)c.row--;
@@ -687,30 +830,40 @@ const Arrange=(()=>{
       dialog.close();reset(next);toast('프로젝트를 열었습니다.')
     }catch(e){if(status)txt(status,e.message);else error(e)}
  }
- function exportMix(){
+ function exportMix(useChecks=false){
     if(!switchPossible()||!p.clips.length||exporter)return;
-    const candidates=TrackFiles.active(p),selected=candidates.includes(activeRow)?activeRow:candidates[0];
+    const chosen=checkedRows(),filtered=useChecks&&chosen.length>0;
+    const all=TrackFiles.active(p),candidates=all.filter(i=>!filtered||chosen.includes(i));
+    const selected=candidates.includes(activeRow)?activeRow:candidates[0];
+    const scope=filtered?'체크한 트랙 '+candidates.length+'개':'전체 프로젝트';
+    const summary=filtered?`<div class="groupNames">${candidates.map(i=>`<span style="--tc:${colors[p.tracks[i].color]}">${i+1} · ${esc(p.tracks[i].name)}</span>`).join('')}${chosen.length>candidates.length?'빈 트랙 '+(chosen.length-candidates.length)+'개 제외':''}</div>`:'';
     const duration=T.end(p),wavSize=(192000*duration+44)/1048576;
     const option=(mode,title,caption)=>`<button type="button" class="outChoice" data-export="${mode}"><b>${title}</b><small>${caption}</small></button>`;
     modal('멀티트랙 내보내기',`<div class="outPanel">
        <div class="outTitle"><b>${esc(p.name)}</b><span>${fmtSec(duration)} · ${candidates.length}트랙</span></div>
+       ${chosen.length?`<div class="scopePicker"><b>${scope}</b><button class="soft" id="switchExport">${filtered?'전체 보기':'체크한 트랙만'}</button></div>${summary}`:''}
        <div class="outGroup"><h3>트랙 하나</h3>
        <select id="outRow" aria-label="내보낼 트랙">${opts(candidates.map(i=>[i, String(i+1).padStart(2,'0')+' · '+kindLabel(p.tracks[i].kind)+' · '+p.tracks[i].name]),selected)}</select>
        <div class="outGrid">${option('wav','선택 트랙 WAV','한 트랙의 소리 · '+wavSize.toFixed(1)+' MiB')+option('midi','선택 트랙 MIDI','모든 리전의 연주 정보 · .mid')}</div>
        <p id="outKind"></p></div>
-       <div class="outGroup"><h3>전체 프로젝트</h3>
-       ${option('mix','전체 믹스 WAV','음소거·솔로 반영 · 48 kHz 스테레오')}
-       <div class="outGrid">${option('native','트랙별 원래 형식 ZIP','오디오 WAV + MIDI .mid')+option('stems','트랙별 WAV ZIP','전 트랙을 각각 WAV로 · '+(wavSize*candidates.length).toFixed(1)+' MiB')}</div>
+       <div class="outGroup"><h3>${scope} · 일괄 내보내기</h3>
+       ${option('mix',filtered?'체크한 트랙 믹스 WAV':'전체 믹스 WAV','음소거·솔로 반영 · 48 kHz 스테레오')}
+       <div class="outGrid">${option('native','트랙별 원래 형식 ZIP','오디오 WAV + MIDI .mid')+option('stems','트랙별 WAV ZIP','각 트랙을 WAV로 · '+(wavSize*candidates.length).toFixed(1)+' MiB')}</div>
        <p>개별 파일은 음소거와 솔로를 무시하고 모두 0초부터 같은 길이로 만듭니다. 빈 트랙은 제외합니다. WAV에는 리전의 페이드와 트랙의 음량·팬·자동화, 멀티트랙 출력이 반영됩니다. 공연용 믹서 효과와 메트로놈은 제외합니다.</p></div>
        <div class="outState"><progress max="1" hidden></progress><output role="status">형식을 고르면 파일을 만듭니다.</output><a hidden class="outSave">저장</a><button id="cancelOut" class="soft" hidden>중지</button></div></div>`);
     const panel=$('.outPanel',content),row=$('#outRow'),status=$('output',panel),bar=$('progress',panel),link=$('a',panel),abort=$('#cancelOut');
-    const buttons=$$('[data-export]',panel);
+    const buttons=$$('[data-export]',panel),toggle=$('#switchExport',panel);
+    if(toggle)toggle.onclick=()=>{
+       dialog.addEventListener('close',()=>exportMix(!filtered),{once:true});dialog.close()
+    };
     let task=null,script='',file='';
     const ready=()=>{
        const midi=p.tracks[+row.value]?.kind==='midi';
-       buttons.forEach(b=>b.disabled=!!task||b.dataset.export==='midi'&&!midi);
+       buttons.forEach(b=>b.disabled=!candidates.length||!!task||b.dataset.export==='midi'&&!midi);
+       if(toggle)toggle.disabled=!!task;
        txt($('#outKind',panel),midi?'MIDI를 WAV로 저장해도 원래 음표는 유지됩니다.':'오디오 트랙은 WAV로 저장합니다. 고정한 트랙은 고정을 해제하면 MIDI도 저장할 수 있습니다.');
-       row.disabled=!!task;abort.hidden=bar.hidden=!task
+       row.disabled=!!task||!candidates.length;abort.hidden=bar.hidden=!task;
+       if(!candidates.length){txt($('#outKind',panel),'체크한 트랙이 모두 비어 있습니다.');txt(status,'리전이 있는 트랙을 체크하거나 전체 보기를 누르세요.')}
     };
     const forget=()=>{if(file){const old=file;setTimeout(()=>URL.revokeObjectURL(old),60000);file=''}link.hidden=true;link.removeAttribute('href')};
     const stopTask=()=>{
@@ -725,7 +878,7 @@ const Arrange=(()=>{
       if(task||!switchPossible())return;
       forget();
       const mode=b.dataset.export,r=+row.value;
-      const clips=['wav','midi'].includes(mode)?TrackFiles.regions(p,r):p.clips;
+      const clips=['wav','midi'].includes(mode)?TrackFiles.regions(p,r):p.clips.filter(c=>candidates.includes(c.row));
       const ids=[...new Set(clips.map(c=>c.src))];
       const media=ids.map(id=>{
          const m=bank.get(id);
@@ -751,7 +904,7 @@ const Arrange=(()=>{
             link.scrollIntoView({block:'nearest'});link.focus({preventScroll:true})
          };
          worker.onerror=()=>{if(worker!==task)return;stopTask();txt(status,'파일을 만들지 못했습니다. 기기의 여유 공간을 확인하세요.')};
-         worker.postMessage({project:p,media,mode,row:r})
+         worker.postMessage({project:p,media,mode,row:r,selection:filtered?candidates:null})
       }catch(e){stopTask();txt(status,e.message)}
     };
     ready()
@@ -829,7 +982,7 @@ const Arrange=(()=>{
    }
    ccChange.at=now;
    if(master)p.volume=gain;else p.tracks[r].gain=gain;
-   if(opened)(master?q('#songGain'):$('input',heads.children[r])).value=gain;
+   if(opened)(master?q('#songGain'):$('.trackGain input',heads.children[r])).value=gain;
    send()
  }
  function midi(k){

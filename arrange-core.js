@@ -11,7 +11,7 @@ const SongTools=(()=>{
  const clip=(m,r,t)=>({id:uid(),name:m.name,src:m.id,row:r,t,off:0,len:duration(m),rev:false,rate:1,amp:1,fi:0,fo:0});
  const end=p=>p.clips.reduce((n,c)=>Math.max(n,c.t+c.len),0);
  const copy=p=>JSON.parse(JSON.stringify(p));
- const bytes=bank=>Array.from(new Set([...bank.values()].map(m=>m.pcm))).reduce((n,a)=>n+a.byteLength,0);
+ const bytes=bank=>Array.from(new Set([...bank.values()].flatMap(m=>m.dry?[m.pcm,m.dry]:[m.pcm]))).reduce((n,a)=>n+a.byteLength,0);
  const sources=(p,bank)=>Array.from(new Set(p.clips.map(c=>c.src)),id=>bank.get(id));
  const conflict=(p,c)=>p.clips.some(x=>x.row===c.row&&x.id!==c.id&&x.t<c.t+c.len-.00001&&x.t+x.len>c.t+.00001);
  // A MIDI region always has its rendered stereo PCM alongside the note data.
@@ -43,6 +43,7 @@ const SongTools=(()=>{
        if(mediaKind(src)!==t.kind)throw Error('리전의 원본 형식이 다릅니다.');
        if(!map.has(src.id)){
          const {score,frozenScore,...audio}=src;
+         if(!toAudio&&audio.dry){audio.pcm=audio.dry;delete audio.fx;delete audio.dry}
          const next={...audio,id:uid(),...(toAudio?{frozenScore:score}:{score:frozenScore})};
          bank.set(next.id,next);map.set(src.id,next.id)
        }
@@ -130,7 +131,10 @@ const SongTools=(()=>{
      valid(!conflict(p,c),'같은 트랙의 다른 클립과 겹칩니다. 빈 곳이나 다른 트랙으로 이동하세요.')
    }
    const used=sources(p,bank);
-   valid(used.reduce((n,m)=>n+m.pcm.byteLength,0)<=maxBytes,'프로젝트 음원은 스테레오 PCM 기준 144 MiB까지입니다.');
+   valid(used.reduce((n,m)=>n+m.pcm.byteLength+(m.dry?.byteLength||0),0)<=maxBytes,'프로젝트 음원은 스테레오 PCM 기준 144 MiB까지입니다.');
+   for(const m of used)if(m.fx||m.dry){
+     valid(!m.score&&m.dry instanceof Int16Array&&m.dry.length===m.pcm.length&&RegionAudio.valid(m.fx),'오디오 리전의 원본 또는 타이밍 정보를 확인하세요.')
+   }
    let events=0;
    for(const m of used)if(m.score||m.frozenScore){
      valid(!(m.score&&m.frozenScore));
@@ -141,11 +145,11 @@ const SongTools=(()=>{
  }
  function pack(project,bank){
    check(project,bank);
-   const list=sources(project,bank),info=list.map(m=>({id:m.id,name:m.name,sr:m.sr,n:m.pcm.length,...(m.score?{score:m.score}:m.frozenScore?{frozenScore:m.frozenScore}:{})}));
+   const list=sources(project,bank),info=list.map(m=>({id:m.id,name:m.name,sr:m.sr,n:m.pcm.length,...(m.fx?{fx:m.fx}:{}),...(m.score?{score:m.score}:m.frozenScore?{frozenScore:m.frozenScore}:{})}));
    const json=new TextEncoder().encode(JSON.stringify({version:1,project,info}));
    if(json.length>4194304)throw Error('프로젝트의 MIDI 정보가 너무 많습니다.');
    const h=new DataView(new ArrayBuffer(8));h.setUint32(0,0x444a4131);h.setUint32(4,json.length,true);
-   return new Blob([h,json,...list.map(m=>m.pcm)],{type:'application/octet-stream'})
+   return new Blob([h,json,...list.flatMap(m=>m.dry?[m.pcm,m.dry]:[m.pcm])],{type:'application/octet-stream'})
  }
  async function parse(file){
    const invalid=()=>{throw Error('정상적인 .djmix 프로젝트 파일을 선택하세요.')};
@@ -156,10 +160,15 @@ const SongTools=(()=>{
    try{o=JSON.parse(await file.slice(8,at).text())}catch{invalid()}
    if(o.version!==1||!Array.isArray(o.info)||o.info.length>maxClips)invalid();
    const bank=new Map();
-   for(const {id,name,sr,n,score,frozenScore} of o.info){
+   for(const {id,name,sr,n,score,frozenScore,fx} of o.info){
      if(!Number.isInteger(n)||n<2||n%2||at+n*2>file.size||bank.has(id))invalid();
      bank.set(id,{id,name,sr,...(score?{score:MidiKit.check(score)}:frozenScore?{frozenScore:MidiKit.check(frozenScore)}:{}),pcm:new Int16Array(await file.slice(at,at+n*2).arrayBuffer())});
-     at+=n*2
+     at+=n*2;
+     if(fx){
+       if(at+n*2>file.size||!RegionAudio.valid(fx)||score)invalid();
+       Object.assign(bank.get(id),{fx,dry:new Int16Array(await file.slice(at,at+n*2).arrayBuffer())});
+       at+=n*2
+     }
    }
    if(at!==file.size)invalid();
    check(o.project,bank);if(sources(o.project,bank).length!==bank.size)invalid();
@@ -233,3 +242,61 @@ function mixWorker(){
    self.postMessage({pcm},[pcm.buffer])
  }
 }
+
+// Keep track identity stable when a row above it is removed, and through undo.
+const TrackBatch=(()=>{
+ const T=SongTools;
+ function identify(p){
+   const used=new Set();
+   for(const t of p.tracks){
+     if(typeof t.laneKey!=='string'||!t.laneKey||t.laneKey.length>80||used.has(t.laneKey))t.laneKey=T.uid();
+     used.add(t.laneKey)
+   }
+ }
+ const indexes=(p,checked)=>p.tracks.flatMap((t,i)=>checked.has(t.laneKey)?[i]:[]);
+ function apply(p,indices,op,patch={}){
+    const ids=[...new Set(indices)].sort((a,b)=>a-b),rows=new Set(ids);
+    if(!ids.length||ids.some(i=>!p.tracks[i]))throw Error('체크한 트랙을 확인하세요.');
+    const clips=p.clips.filter(c=>rows.has(c.row));
+    switch(op){
+      case 'adjust':{
+        for(const i of ids){
+          const t=p.tracks[i];
+          for(const k of ['gain','pan','mute','solo','color'])if(patch[k]!=null)t[k]=patch[k];
+          if(patch.delta)for(const pt of t.auto)pt[0]+=patch.delta
+        }
+        for(const c of clips){
+          if(patch.delta)c.t+=patch.delta;
+          for(const k of ['fi','fo'])if(patch[k]!=null)c[k]=Math.min(c.len,patch[k])
+        }
+        if(patch.delta&&ids.some(i=>p.tracks[i].auto.some(pt=>pt[0]<0||pt[0]>T.maxTime))||
+           clips.some(c=>c.t<0||c.t+c.len>T.maxTime+.000001))throw Error('리전과 자동화 지점은 0초부터 10분 사이에 있어야 합니다.');
+        break
+      }
+      case 'split':{
+        const at=patch.at,cuts=clips.filter(c=>at>=c.t+.01&&at<=c.t+c.len-.01);
+        if(!cuts.length)throw Error('재생선을 체크한 리전 안에 놓고 다시 시도하세요.');
+        for(const c of cuts)T.split(p,c.id,at);
+        break
+      }
+      case 'duplicate':
+        if(p.tracks.length+ids.length>T.maxRows)throw Error('복제 후 트랙이 16개를 넘습니다.');
+        for(const i of ids){
+          const row=p.tracks.length,t=p.tracks[i];
+          p.tracks.push({...T.copy(t),laneKey:T.uid(),name:t.name.slice(0,72)+' 복사'});
+          for(const c of clips)if(c.row===i)p.clips.push({...T.copy(c),id:T.uid(),row})
+        }
+        break;
+      case 'delete':{
+        const mapping=new Map(),tracks=[];
+        for(const [i,t] of p.tracks.entries())if(!rows.has(i)){mapping.set(i,tracks.length);tracks.push(t)}
+        if(!tracks.length)tracks.push({...T.row('Audio 01'),kind:'audio',laneKey:T.uid()});
+        p.tracks=tracks;p.clips=p.clips.filter(c=>!rows.has(c.row));
+        for(const c of p.clips)c.row=mapping.get(c.row);
+        break
+      }
+      default:throw Error('작업을 선택하세요.')
+    }
+ }
+ return {identify,indexes,apply}
+})();

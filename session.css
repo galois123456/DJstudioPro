@@ -1,0 +1,275 @@
+/* v1.17. Transport target and absolute playback ratio */
+.well.keySide .deck{border-color:color-mix(in srgb,var(--accent) 66%,#34414c);box-shadow:inset 0 2px 0 var(--accent),0 0 9px #0003}
+.well .transport.play{position:relative}
+.well.keySide .transport.play::after{content:'SPACE';position:absolute;font:700 9px var(--num);letter-spacing:.045em;right:6px;bottom:3px;opacity:.82}
+.deck .vspeed small{font-size:11px;line-height:1.2}
+.deck .speedReset{font-size:clamp(10px,.86vw,14px);padding-inline:1px;min-width:44px;font-variant-numeric:tabular-nums}
+@media(max-width:1170px),(max-height:755px){
+ .deck .vspeed small{font-size:10px}
+ .well.keySide .transport.play::after{content:'';right:6px;bottom:6px;background:currentColor;height:5px;width:5px;border-radius:50%}
+}
+/* Sample waveform. Its needle and the two crop handles are independent. */
+.sampling .rPad.fileOver,#padEdit.fileOver{outline:2px dashed var(--mint);outline-offset:-4px;background:#173e38}
+#padEdit{container:padEditor / inline-size;min-width:0;overflow-y:auto;scrollbar-width:thin}
+#padEdit .padScope{--needle:0%;flex:1 0 64px;max-height:32%;min-height:54px;padding:0;touch-action:none;cursor:crosshair;isolation:isolate}
+#padEdit .padSeek,.regionScrub{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+.padNeedle,.regionNeedle{position:absolute;top:0;bottom:0;width:2px;left:clamp(0px,var(--needle),calc(100% - 2px));background:#fff;box-shadow:0 0 4px #000,0 0 8px #fff8;pointer-events:none;z-index:3}
+.padNeedle::after,.regionNeedle::after{content:"";position:absolute;border:6px solid transparent;border-top:8px solid white;left:50%;transform:translateX(-50%)}
+.padScope:not(.running) .padNeedle{opacity:.64}
+.padEdge,.boundIn,.boundOut{position:absolute;cursor:ew-resize;touch-action:none;display:grid;place-content:center;z-index:4;background:#b4f8e5;color:#101920;font:bold 11px var(--num);height:24px;width:34px;box-shadow:0 2px 6px #0005}
+.padEdge::after,.boundIn::after,.boundOut::after{content:'';position:absolute;inset:-6px}
+.padEdge[data-trim=from],.boundIn{top:0;left:clamp(0px,var(--from),calc(100% - 34px));border-radius:0 0 6px 0}
+.padEdge[data-trim=to],.boundOut{bottom:0;right:clamp(0px,calc(100% - var(--to)),calc(100% - 34px));border-radius:6px 0 0 0}
+.padEdge.dragging,.padEdge:focus-visible{background:#fff}
+.padTimeBar{display:flex;align-items:center;gap:6px;min-width:0}
+#padEdit .padTimeBar .rxBtn{height:clamp(30px,4vh,40px);font-size:12px;padding:0 10px;flex:none}
+#padEdit .padTimeBar .ico,.regionTop .ico{width:15px;height:15px;fill:currentColor}
+#padEdit .padTimeBar output,#padEdit .padTimeBar>span{font:13px var(--num);white-space:nowrap;color:var(--accent)}
+#padEdit .padTimeBar>span{color:#a4b2c7;font-size:11px}
+#padEdit .padTimeBar .on{background:#173e38;color:var(--mint);border-color:var(--mint)}
+#padEdit #sampleTime{font:12px var(--num);letter-spacing:-.25px}
+@container padEditor (max-width:434px){
+ #padEdit .padTimeBar>span{display:none}
+ #padEdit .padTimeBar .rxBtn{font-size:11px;padding-inline:6px}
+ #padEdit .padTimeBar{gap:4px}
+ #padEdit #sampleTime{font-size:10px}
+}
+@media(max-height:764px),(max-width:1050px){
+ #padEdit{gap:7px}
+ #padEdit .pSettings{row-gap:5px}
+ #padEdit .rRange input[type=range]{height:18px}
+ #padEdit .padTimeBar .rxBtn{padding-inline:6px;height:30px}
+ .samplerL .rLine:last-child .note{font-size:10px}
+}
+@media(max-width:900px){
+ #remix .sampling{grid-template-rows:minmax(385px,1fr) minmax(445px,1fr)}
+}
+@media(max-width:490px){.samplerL .rLine:last-child .note{max-width:111px}}
+/* One drag target at the sticky column boundary. */
+#songCorner{grid-area:1/1;gap:7px;padding-inline:10px 16px;letter-spacing:1px}
+#barRuler{grid-area:1/2}#songHeads{grid-area:2/1}
+#songGrip{grid-area:1/1/3/3;position:sticky;left:calc(var(--hd) - 8px);justify-self:start;align-self:stretch;width:15px;z-index:10;cursor:col-resize;touch-action:none;user-select:none;outline-offset:-2px}
+#songGrip::before{content:"";position:absolute;inset:0 6px;background:#455262}
+#songGrip::after{content:"";position:sticky;display:block;top:5px;height:22px;width:7px;margin:auto;border-radius:6px;box-shadow:0 0 0 1px #080b10;background:repeating-linear-gradient(0deg,#77869a 0 2px,#bcc7d6 2px 4px)}
+#songGrip:hover::before,#songGrip.moving::before,#songGrip:focus-visible::before{background:var(--mint)}
+#songCorner b{flex:1;text-align:left}
+#songCorner [hidden]{display:none!important}
+#songCorner #groupEdit{font-size:12px;letter-spacing:0;color:#8df7df;background:#144539;border:1px solid #299e87;border-radius:5px;height:calc(100% - 6px);padding:0 9px}
+#songCanvas .songHead{grid-template-columns:25px minmax(0,1fr) repeat(2,clamp(28px,3.1vw,43px));padding:4px 14px 3px 6px;gap:0 4px}
+#songCanvas.narrowTitle .songHead{grid-template-columns:21px minmax(0,1fr) repeat(2,25px);padding:3px 11px 3px 3px;column-gap:2px}
+#songCanvas.narrowTitle .nameTrack small{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#songCanvas.narrowTitle .nameTrack b{font-size:12px}
+#songCanvas.narrowTitle #songCorner{gap:4px;padding-inline:7px 12px}
+#songCanvas.narrowTitle #songCorner #groupEdit{font-size:11px;padding-inline:6px}
+#songCanvas.narrowTitle #songCorner span{font-size:10px}
+#songCanvas input[type=checkbox]{height:19px;width:19px;cursor:pointer;accent-color:var(--mint);place-self:center;touch-action:manipulation;padding:0}
+#songCanvas .songHead.batchOn{background:linear-gradient(90deg,#1d4843,#1e333c)}
+#songCanvas .songHead.batchOn.selected{box-shadow:inset 0 0 0 1px #69f1db}
+#songCanvas .songLane.batchOn{box-shadow:inset 0 -2px 0 #47edce6e}
+#songCanvas .songHead .nameTrack{min-height:32px}
+#songEdit #editAudio{color:#78e8da}
+.groupForm{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.groupFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.groupFields label{display:grid;gap:4px;font-size:13px;color:#c0ccdf}
+.groupFields input,.groupFields select{width:100%;height:39px}
+.groupNames{display:flex;flex-wrap:wrap;gap:6px;max-height:106px;overflow:auto;font-size:12px;color:#b8ccdd}
+.groupNames span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:5px;padding:3px 7px;background:#151a22;border-left:3px solid var(--tc);color:var(--tc)}
+#content .groupForm p{margin:0;font-size:13px}
+#grpErr:empty{display:none}.scopePicker{display:flex;align-items:center;justify-content:space-between;color:var(--mint)}
+.scopePicker button.soft{height:33px;font-size:13px}
+@media(max-width:1110px){#songEdit>span:not(.micWarn){display:none}#songEdit{gap:6px}#songEdit button{padding-inline:7px;flex:none}}
+/* Audio region editor */
+#dialog.editingAudio{width:min(880px,96vw);max-height:94dvh}
+#dialog.editingAudio #content{padding:15px 20px}
+.regionBox,.regionBox fieldset{min-width:0;border:0;margin:0;padding:0}
+.regionBox fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.regionBox fieldset:disabled{pointer-events:none;opacity:.75}
+.regionTop,.regionFoot,.rMarkers,.rTimes,.rTimes label,.rRuler,#rReport{display:flex;align-items:center;gap:8px;min-width:0}
+.regionTop>b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:auto;min-width:44px;font-size:16px}
+.regionTop>span,.rTimes output,.rMarkers output,#rReport output{font-size:12px;color:#b2c3d8}
+.regionTop>span{font-family:var(--num);margin-right:5px;white-space:nowrap}
+.regionBox button:not(.rMark){height:37px;background:linear-gradient(#303946,#232a33);border:1px solid #424e5f;color:#e6effc;border-radius:6px;padding:0 13px;font-size:13px;flex:none}
+.regionBox button:not(.rMark):hover{border-color:#95aabc}
+.regionBox #rHear,.regionBox .regionTop button.on{color:var(--mint);background:#163a36;border-color:#338575}
+.regionBox .regionTop button.on{box-shadow:0 0 0 2px #66f4d7}
+.regionBox .regionFoot .activate{color:#0e2220;border-color:var(--mint);background:#50eaca;font-weight:800}
+.rRuler{justify-content:space-between;font:11px var(--num);color:#9eb0ca;margin:0 0 -7px}
+.regionPlot{position:relative;height:clamp(122px,22vh,230px);border-radius:7px;border:1px solid #485365;background:repeating-linear-gradient(90deg,#253142 0 1px,transparent 1px 6.25%),linear-gradient(0deg,#10161e,#10151d);overflow:hidden;isolation:isolate;touch-action:none}
+.regionPlot canvas{position:absolute;inset:0}
+.regionNeedle{--needle:var(--at)}
+.regionPlot .boundIn{--from:var(--left)}
+.regionPlot .boundOut{--to:var(--right)}
+.boundIn:before,.boundOut:before{content:"";position:absolute;width:2px;pointer-events:none;background:#b4f8e5;height:32vh}
+.boundIn:before{top:100%;left:0}.boundOut:before{bottom:100%;right:0}
+.warpPoints{position:absolute;inset:0;pointer-events:none;z-index:2}
+.rMark{position:absolute;pointer-events:auto;top:0;bottom:0;width:16px;transform:translateX(-50%);padding:0;touch-action:none;cursor:ew-resize;background:linear-gradient(90deg,transparent 43%,#ffad64 43% 57%,transparent 57%);z-index:1}
+.rMark:not(:disabled):active{transform:translateX(-50%);filter:brightness(1.1)}
+.rMark b{position:absolute;bottom:0;padding:3px 5px;min-width:24px;color:#22160b;background:#ffad64;font:600 12px var(--num);border-radius:5px 5px 0 0}
+.rMark.chosen b{background:#ffe7aa;box-shadow:0 0 12px #ffcd6c8f}
+.rTimes{justify-content:space-between}.rTimes label{gap:5px}
+.rTimes output,.rMarkers output{font:12px var(--num);margin-left:auto;white-space:nowrap;color:var(--mint)}
+.rMarkers output{color:#ffc08a}
+.rTimes input,.rParam input[type=number]{width:86px;font:13px var(--num);padding:6px 7px;height:34px}
+.rTimes input{width:100px}
+.regionBox label{font-size:13px;color:#d7e1ed}
+.regionBox small{font-size:12px;color:#99adc3}
+#content p.rHint{font-size:12px;margin:-5px 0 0;line-height:1.45}
+.rParams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 23px;padding-block:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rParam{display:grid;align-items:center;grid-template-columns:76px minmax(0,1fr) 75px 24px;gap:6px;min-width:0}
+.rParam input[type=range],.rParam input[type=number]{width:100%}
+#rReport{margin-top:10px;min-height:20px}
+#rReport progress{accent-color:var(--mint);width:140px}
+@media(max-height:715px){
+ #dialog.editingAudio #content{padding-block:10px}
+ .editingAudio .dialogHead{padding-block:8px}
+ .regionBox fieldset{gap:8px}.regionBox .rParams{gap:6px 15px;padding-block:6px}
+ .regionBox button:not(.rMark){height:32px}.regionPlot{height:116px}
+}
+@media(max-width:780px){
+ #dialog.editingAudio #content{padding-inline:12px}
+ .regionBox button:not(.rMark){padding-inline:8px;font-size:12px}
+ .rParam{grid-template-columns:64px minmax(0,1fr) 68px 24px;gap:5px}
+ .rTimes input{width:82px}.regionTop>span{display:none}
+ .rTimes,.rMarkers,.regionFoot,.regionTop{flex-wrap:wrap}
+}
+@media(max-width:625px){
+ .rParams{grid-template-columns:1fr;gap:6px}
+ .rRuler,.rTimes,.regionFoot,.rMarkers{gap:5px}
+ .rRuler{font-size:9px}.rTimes label{font-size:12px}
+ .rTimes input{width:72px}
+ .rTimes small{display:none}
+ .rTimes output{margin-left:0}
+ .regionTop>b{width:100%}
+ .rMarkers output{margin-left:0}
+ .regionFoot .grow{display:none}
+}
+/* Move the viewport independently from the non-destructive IN / OUT selection. */
+.regionBox .rZoom,.regionBox .rPan{display:flex;align-items:center;gap:4px}
+.regionBox .rPan{color:#a5b8ce;font-size:12px;gap:12px;margin-block:-6px}
+.regionBox .rPan input{height:26px;min-width:40px;flex:1;width:auto}
+.rPan output{min-width:64px;text-align:right;color:var(--mint);font:12px var(--num)}
+.regionBox [hidden]{display:none!important}
+.regionBox .rZoom button{min-width:36px;font-size:15px;padding-inline:7px}
+.regionBox .rZoom #rWhole{font-size:12px}
+@media(max-width:650px){
+ .regionTop{gap:5px}
+ .regionBox .rZoom button{min-width:31px;padding-inline:5px}
+ .regionBox .rRuler span{white-space:nowrap}
+}
+@media(max-width:1080px) and (min-width:996px){
+ #arrange .songBar button{padding-inline:5px}
+ #arrange .songBar{gap:4px}
+}
+@media(max-width:1015px) and (min-width:996px){
+ #arrange .songBar #loopClip span{font-size:0}
+}
+/* Master transport is independent of volume, mute and each surface's own player. */
+.mainTransport{display:flex;align-items:center;flex:none;gap:4px;padding:3px;border:1px solid #37434e;background:#12161d;border-radius:10px}
+.mainTransport [data-master],#arrange #pianoRoll .mainTransport [data-master]{
+  background:linear-gradient(#303845,#222933);border:1px solid #414d5a;border-radius:6px;
+  padding:0;min-width:0;width:clamp(40px,3.35vw,54px);height:clamp(34px,4.25vh,42px);color:#ff93a2;touch-action:manipulation
+}
+.mainTransport [data-master] .ico{width:21px;height:21px;fill:currentColor}
+.mainTransport [data-master=play],#arrange #pianoRoll .mainTransport [data-master=play]{color:#5bf3d4}
+.mainTransport [data-master][aria-disabled=true]{opacity:.62;cursor:default}
+.learning .mainTransport [data-master]{opacity:1}
+.mainTransport [data-master=play].available,#arrange #pianoRoll .mainTransport [data-master=play].available,.loopHead .stopKey.readyKey{
+  color:#80ffdf;background:linear-gradient(#214f47,#193a37);border-color:#40d6b5;box-shadow:inset 0 -2px 0 #47dfb81c,0 0 8px #36dab121
+}
+.mainTransport [data-master].parked,#arrange #pianoRoll .mainTransport [data-master].parked{
+  background:#4c2832;border-color:#fa7d8e;color:#ffb9c1
+}
+.loopHead #loopStop{min-width:78px}
+@media(min-width:1461px) and (max-width:1810px){.top .levelPair{display:none}}
+@media(max-width:1370px){
+ #console .top{gap:5px}
+ #console .top .brand{gap:4px}#console .top .brand strong{font-size:19px}
+ #console .top .actions button.utility{padding-inline:8px}
+ #console .top #modes .utility{padding-inline:8px;gap:5px}
+}
+@media(max-width:1320px){
+ #console .top .brand small,#console .top #prefs span{display:none}
+ #console .top #modes .utility{padding-inline:7px}
+}
+@media(max-width:1260px){
+ #console .top #modes .utility{font-size:13px}
+ #console .top .brand strong{font-size:17px}
+ #console .top .actions .utility{padding-inline:6px;gap:4px}
+ .mainTransport{gap:3px;padding:2px}.mainTransport [data-master]{width:38px}
+}
+@media(max-width:1170px){
+ #console .top .brand small,#console .top #midi svg,#console .top .master{display:none}
+ #console .top .actions .utility,#console .top #modes .utility{font-size:12px;padding-inline:7px}
+ #console .top .actions>button:not(.utility){padding:0 3px}
+}
+@media(min-width:1171px) and (max-width:1280px){
+ #console .top #master{display:block;width:54px}
+ #console .top .master{gap:1px}
+}
+@media(max-width:1030px){
+ #console .top .brand strong b,#console .top .actions #expand,#console .top #modes svg{display:none}
+ #console .top .brand strong{font-size:16px}
+}
+@media(min-width:666px) and (max-width:890px){
+ #console .top .brand svg,#console .top .actions #record span{display:none}
+ #console .top .actions .utility,#console .top #modes .utility{font-size:12px;padding-inline:5px}
+ #console .top .actions .utility{min-width:32px}
+ #console .top .actions{gap:3px}
+}
+@media(min-width:666px) and (max-width:780px){
+ #console .top .brand{display:none}
+ #console .top #modes .utility{font-size:11px;padding-inline:4px}
+}
+@media(max-width:665px){
+ #console .top{grid-template-columns:auto auto minmax(0,1fr);column-gap:8px}
+ #console .top #modes{grid-area:2/1/3/4}
+ #console .top .brand strong{font-size:14px}
+ #console .top .actions{gap:3px}
+ #console .top .actions .utility{min-width:26px;padding-inline:4px;font-size:11px}
+ #console .top #modes .utility{font-size:clamp(10px,2.9vw,13px);padding-inline:1px}
+ #masterTransport [data-master]{width:36px;height:30px}
+ #masterTransport{background:none;padding:0;border:none}
+}
+@media(max-width:450px){
+ #console .top .brand svg,#console .top .actions #record span{display:none}
+ #console .top{column-gap:5px}#console .top .brand strong{font-size:13px}
+}
+@media(max-width:362px){#console .top .brand{display:none}#console .top .actions{grid-column:2/4}}
+
+/* A viewport-filling workspace also works in iPad web apps and detached editors. */
+#arrange #pianoRoll:not(.wideEditor) :is(.editSize,.inEditor){display:none}
+#arrange #pianoRoll #pnFull{background:#192f34;color:#84f3dc;border-color:#356d66;gap:5px;position:sticky;left:0;z-index:3}
+#arrange #pianoRoll #pnFull.on{background:#21564d;border-color:#54e8c8;color:#ebfffa}
+#arrange #pianoRoll.wideEditor{
+  background:#0e1117;position:fixed;inset:0;height:100vh;height:100dvh;width:100%;
+  padding:max(6px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+  z-index:42;box-sizing:border-box;min-height:0;gap:4px;overflow:hidden
+}
+#arrange #pianoRoll.wideEditor:not(.showDetails){grid-template-rows:auto auto minmax(0,1fr)}
+#arrange #pianoRoll.wideEditor:not(.showDetails) :is(.pnBottom,#pnDynamics){display:none!important}
+#arrange #pianoRoll.wideEditor :is(.pnTransport,.pnActions,#scTools){padding-block:3px;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:thin}
+#arrange #pianoRoll.wideEditor :is(.pnTransport,.pnActions,#scTools) button,#arrange #pianoRoll.wideEditor select{height:clamp(34px,4.2vh,42px);padding-inline:8px}
+#arrange #pianoRoll.wideEditor .inEditor{padding:0;border:0;background:none}
+#arrange #pianoRoll.wideEditor [data-master]{width:36px;padding:0}
+#arrange #pianoRoll.wideEditor .pnNote{font-size:12px}
+#arrange #pianoRoll.wideEditor #pnKeys button{font-size:13px}
+#arrange #pianoRoll.wideEditor #scDesk{padding-block:4px}
+#arrange #pianoRoll.wideEditor .scFoot{min-height:36px;padding-block:2px}
+#arrange #pianoRoll.wideEditor #pnHeight{color:#c9bdff;max-width:104px}
+#arrange #pianoRoll.wideEditor #pnName{width:clamp(92px,10vw,162px)}
+@media(max-width:1260px){
+ #arrange #pianoRoll #pnFull span,#arrange #pianoRoll.wideEditor #pnFile svg{display:none}
+ #arrange #pianoRoll #pnFull{min-width:37px}
+ #arrange #pianoRoll #pnFull .ico{display:inline-block}
+ #arrange #pianoRoll.wideEditor .pnTransport label{font-size:11px;gap:3px}
+ #arrange #pianoRoll.wideEditor .pnTransport button{padding-inline:6px}
+}
+@media(max-width:980px){
+ #arrange #pianoRoll.wideEditor .pnTransport{padding-inline:3px;gap:3px}
+ #arrange #pianoRoll.wideEditor .pnTransport .pnGroup{gap:3px}
+ #arrange #pianoRoll.wideEditor .pnTransport #pnName{width:70px;min-width:54px;flex:1 1 60px}
+ #arrange #pianoRoll.wideEditor .pnTransport .ico{width:16px}
+ #arrange #pianoRoll.wideEditor :is(#pnBack,#pnFile,#pnApply) span{display:none}
+ #arrange #pianoRoll.wideEditor :is(#pnBack,#pnFile,#pnApply) .ico{display:block}
+}
+
